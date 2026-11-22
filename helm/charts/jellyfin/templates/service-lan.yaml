@@ -1,0 +1,22 @@
+{{- if .Values.lanService.enabled }}
+---
+# Stopgap for Chromecast casting: plain HTTP on <node-ip>:<port>, bound by
+# K3s servicelb. Remove once jellyfin.lab.lorden.dev is live
+# (docs/plans/2026-10-31-jellyfin-chromecast.md).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.name }}-lan
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "jellyfin.labels" . | nindent 4 }}
+spec:
+  type: LoadBalancer
+  selector:
+    app: {{ .Values.name }}
+  ports:
+    - port: {{ .Values.lanService.port }}
+      targetPort: {{ .Values.service.port }}
+      protocol: TCP
+      name: http
+{{- end }}

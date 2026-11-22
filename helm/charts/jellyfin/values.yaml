@@ -12,6 +12,12 @@ service:
   type: ClusterIP
   port: 8096
 
+# Stopgap: http://192.168.0.142:8096 for Chromecast casting until
+# jellyfin.lab.lorden.dev exists. LAN/tailnet only, no router port forward.
+lanService:
+  enabled: true
+  port: 8096
+
 ingress:
   enabled: true
   className: "traefik"
