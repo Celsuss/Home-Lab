@@ -1,0 +1,1 @@
+{{ include "homelab-common.tailscale-ingress" (dict "Values" .Values "fullname" (include "grimoire.fullname" .) "labels" (include "grimoire.labels" . | trim) "namespace" .Values.namespace) }}

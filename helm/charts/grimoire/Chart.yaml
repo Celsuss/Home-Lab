@@ -1,0 +1,11 @@
+---
+apiVersion: v2
+name: grimoire
+description: Grimoire - self-hosted TTRPG library (PDFs, maps, tokens, audio) and campaign notes
+type: application
+version: 0.1.0
+appVersion: "1.12.0"
+dependencies:
+  - name: homelab-common
+    version: 0.1.0
+    repository: "file://../homelab-common"

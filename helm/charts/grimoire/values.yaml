@@ -1,0 +1,81 @@
+---
+replicaCount: 1
+namespace: grimoire
+name: grimoire
+
+image:
+  repository: hunterreadca/grimoire
+  pullPolicy: IfNotPresent
+  tag: "1.12.0"
+
+service:
+  type: ClusterIP
+  port: 9481
+
+ingress:
+  enabled: true
+  className: "traefik"
+  host: grimoire.homelab.local
+  annotations:
+    cert-manager.io/cluster-issuer: homelab-ca
+  tls:
+    - secretName: grimoire-tls
+      hosts:
+        - grimoire.homelab.local
+
+tailscale:
+  enabled: true
+  serviceName: grimoire
+
+persistence:
+  storageClass: local-path
+  # SQLite DB, thumbnails, search index, page cache and the auto-generated secret_key
+  data:
+    storage: 5Gi
+  # Library on the host: books/<System>/<category>/*.pdf, maps/, tokens/, audio/
+  library:
+    hostPath: /home/celsuss/TTRPG
+    # false = allow uploads/renames/sidecar export from the UI
+    readOnly: false
+
+# Grimoire runs as this UID/GID (must own the library hostPath)
+runAsUser: 1000
+runAsGroup: 1000
+
+# Plain (non-secret) settings, rendered as container env vars.
+# SECRET_KEY is intentionally unset: Grimoire generates it on first boot and
+# persists it in /data/secret_key (single replica, so no need to share it).
+env:
+  BASE_URL: "https://grimoire.homelab.local"
+  LIBRARY_PATH: "/library"
+  DATA_PATH: "/data"
+  WORKERS: "1"
+  TZ: "Europe/Stockholm"
+  # Traefik and the Tailscale proxy reach the pod from the K3s pod CIDR
+  TRUSTED_PROXIES: "127.0.0.0/8,::1,10.42.0.0/16"
+  # Keep the in-memory page cache well under the memory limit
+  PAGE_CACHE_MAX_MB: "512"
+  OCR_ENABLED: "true"
+  OCR_CONCURRENCY: "1"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    cpu: "1"
+    memory: 1536Mi
+
+livenessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  initialDelaySeconds: 30
+  periodSeconds: 30
+  timeoutSeconds: 5
+readinessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
