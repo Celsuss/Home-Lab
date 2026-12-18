@@ -1,0 +1,98 @@
+# Apartment scenes and scripts — docs/plans/2026-10-20-apartment-dashboard.md,
+# Phase 4. The first entry is the "All lights off" quick action from
+# docs/plans/2026-11-09-all-lights-off-button.md.
+script:
+  all_lights_off:
+    alias: All lights off
+    icon: mdi:lightbulb-group-off
+    mode: single
+    description: >
+      Turns off every lamp in the apartment, including smart sockets shown
+      as lights. ESPHome lights are left alone: today that is only the
+      Voice PE's LED ring, which is a status indicator, not a lamp.
+    variables:
+      targets: >
+        {{ states.light
+           | selectattr('state', 'eq', 'on')
+           | map(attribute='entity_id')
+           | reject('in', integration_entities('esphome'))
+           | list }}
+    sequence:
+      - condition: template
+        value_template: "{{ targets | count > 0 }}"
+      - action: light.turn_off
+        target:
+          entity_id: "{{ targets }}"
+
+  # Pauses everything that's playing (speakers, TV, Voice PE, Music
+  # Assistant players). Players that can't pause are skipped, not fatal.
+  stop_all_media:
+    alias: Stop all media
+    icon: mdi:stop-circle-outline
+    mode: single
+    variables:
+      targets: >
+        {{ states.media_player
+           | selectattr('state', 'eq', 'playing')
+           | map(attribute='entity_id')
+           | list }}
+    sequence:
+      - condition: template
+        value_template: "{{ targets | count > 0 }}"
+      - action: media_player.media_pause
+        target:
+          entity_id: "{{ targets }}"
+        continue_on_error: true
+
+  # Lights off, media off, and Adaptive Lighting's sleep mode on, so a lamp
+  # turned on during the night comes up dim amber. The automation below
+  # turns sleep mode off again in the morning.
+  good_night:
+    alias: Good night
+    icon: mdi:weather-night
+    mode: single
+    sequence:
+      - action: script.stop_all_media
+      - action: switch.turn_on
+        target:
+          entity_id: switch.adaptive_lighting_apartment_sleep_mode
+      - action: script.all_lights_off
+
+  # Later: camera privacy off, labeled sockets off (Phase 4).
+  leaving_home:
+    alias: Leaving home
+    icon: mdi:door-open
+    mode: single
+    sequence:
+      - action: script.stop_all_media
+      - action: script.all_lights_off
+
+# Living room movie light. Setting it counts as a manual change for Adaptive
+# Lighting (take_over_control), so the curve leaves the sofa light alone
+# until it's turned off and on again.
+scene:
+  - name: Movie
+    id: movie
+    icon: mdi:movie-open
+    entities:
+      light.living_room_ceiling_sofa:
+        state: "on"
+        brightness: 38          # ~15 %
+        color_temp_kelvin: 2200
+      light.living_room_bookshelf: "off"
+
+automation:
+  - alias: Sleep mode off in the morning
+    id: apartment_sleep_mode_off_morning
+    description: Undoes Good night's sleep mode (same time as min_sunrise_time).
+    triggers:
+      - trigger: time
+        at: "06:00:00"
+    conditions:
+      - condition: state
+        entity_id: switch.adaptive_lighting_apartment_sleep_mode
+        state: "on"
+    actions:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.adaptive_lighting_apartment_sleep_mode

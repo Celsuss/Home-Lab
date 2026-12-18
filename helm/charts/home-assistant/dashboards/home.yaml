@@ -5,8 +5,9 @@
 # update after an ArgoCD sync).
 #
 # Entity ids follow the plan's naming convention (<domain>.<area>_<thing>).
-# Until a device is paired and renamed to match, its card shows "Entity not
-# available" — that is expected before the move.
+# Only devices that exist get a card: add the card when the device is paired
+# and renamed to match (git history has the planned cards, e.g. kitchen
+# ceiling, floor lamp, coffee maker and TV sockets, bedside lamp, scenes).
 #
 # Built-in cards only. Phase 3 swaps the camera cards for the Advanced Camera
 # Card (HACS) once Frigate exists.
@@ -52,19 +53,27 @@ views:
           - type: heading
             heading: Quick actions
             icon: mdi:gesture-tap
+          # A button on a script runs it on tap; on a switch it toggles.
+          # Scenes/scripts from Phase 4 (packages/apartment.yaml) go here
+          # as they're built.
           - &scene_button
             type: button
-            entity: scene.morning
-            name: Morning
-            icon: mdi:weather-sunny
+            entity: script.all_lights_off
+            name: All lights off
+            icon: mdi:lightbulb-group-off
             show_state: false
             grid_options:
               columns: 4
               rows: 2
           - <<: *scene_button
-            entity: scene.evening
-            name: Evening
-            icon: mdi:weather-sunset
+            entity: switch.adaptive_lighting_apartment_sleep_mode
+            name: Night light
+            icon: mdi:sleep
+            show_state: true
+          - <<: *scene_button
+            entity: script.stop_all_media
+            name: Stop all media
+            icon: mdi:stop-circle-outline
           - <<: *scene_button
             entity: scene.movie
             name: Movie
@@ -72,10 +81,10 @@ views:
           - <<: *scene_button
             entity: script.good_night
             name: Good night
-            icon: mdi:bed
+            icon: mdi:weather-night
           - <<: *scene_button
             entity: script.leaving_home
-            name: Leaving
+            name: Leaving home
             icon: mdi:door-open
 
       - type: grid
@@ -88,15 +97,11 @@ views:
               navigation_path: /dashboard-home/living
           - &light_tile
             type: tile
-            entity: light.kitchen_ceiling
+            entity: light.living_room_ceiling_sofa
+            name: Ceiling (sofa)
             features:
               - type: light-brightness
             features_position: bottom
-          - <<: *light_tile
-            entity: light.living_room_ceiling_sofa
-            name: Ceiling (sofa)
-          - <<: *light_tile
-            entity: light.living_room_floor_lamp
           # On/off lamp on GRILLPLATS plug 1 (switch shown as light); tapping
           # the tile toggles it instead of opening the more-info dialog.
           - &plug_light_tile
@@ -106,10 +111,6 @@ views:
             icon: mdi:bookshelf
             tap_action:
               action: toggle
-          - type: tile
-            entity: switch.kitchen_coffee_maker
-          - type: tile
-            entity: switch.living_room_tv_socket
           # TIMMERFLOTTE
           - &climate_tile
             type: tile
@@ -131,8 +132,7 @@ views:
               navigation_path: /dashboard-home/bedroom
           - <<: *light_tile
             entity: light.bedroom_ceiling
-          - <<: *light_tile
-            entity: light.bedroom_bedside
+            name: Bedroom Ceiling
 
       - type: grid
         cards:
@@ -144,6 +144,7 @@ views:
               navigation_path: /dashboard-home/hallway
           - <<: *light_tile
             entity: light.hallway_lamp
+            name: Hallway lamp
 
       - type: grid
         cards:
@@ -215,18 +216,14 @@ views:
             icon: mdi:lightbulb-group
           - &light_tile_full
             type: tile
-            entity: light.kitchen_ceiling
+            entity: light.living_room_ceiling_sofa
+            name: Ceiling (sofa)
             features:
               - type: light-brightness
               - type: light-color-temp
             features_position: bottom
             grid_options:
               columns: full
-          - <<: *light_tile_full
-            entity: light.living_room_ceiling_sofa
-            name: Ceiling (sofa)
-          - <<: *light_tile_full
-            entity: light.living_room_floor_lamp
           - <<: *plug_light_tile
             grid_options:
               columns: full
@@ -254,22 +251,6 @@ views:
       - type: grid
         cards:
           - type: heading
-            heading: Sockets
-            icon: mdi:power-socket-eu
-          - type: tile
-            entity: switch.kitchen_coffee_maker
-          - type: tile
-            entity: sensor.kitchen_coffee_maker_power
-            name: Coffee maker power
-          - type: tile
-            entity: switch.living_room_tv_socket
-          - type: tile
-            entity: sensor.living_room_tv_socket_power
-            name: TV socket power
-
-      - type: grid
-        cards:
-          - type: heading
             heading: Media
             icon: mdi:television-play
           - <<: *media_card
@@ -283,30 +264,6 @@ views:
             entity: switch.living_room_voice_mute
             name: Mic muted
             icon: mdi:microphone-off
-
-      - type: grid
-        cards:
-          - type: heading
-            heading: Camera
-            icon: mdi:cctv
-          - type: picture-entity
-            entity: camera.living_room
-            camera_view: live
-            show_state: false
-
-      - type: grid
-        cards:
-          - type: heading
-            heading: Scenes
-            icon: mdi:palette
-          - <<: *scene_button
-            entity: scene.evening
-            name: Evening
-            icon: mdi:weather-sunset
-          - <<: *scene_button
-            entity: scene.movie
-            name: Movie
-            icon: mdi:movie-open
 
   # ── 3. Bedroom ─────────────────────────────────────────────────────────
   - title: Bedroom
@@ -322,8 +279,7 @@ views:
             icon: mdi:lightbulb-group
           - <<: *light_tile_full
             entity: light.bedroom_ceiling
-          - <<: *light_tile_full
-            entity: light.bedroom_bedside
+            name: Bedroom Ceiling
           - type: tile
             entity: switch.adaptive_lighting_apartment
             name: Adaptive lighting
@@ -332,16 +288,6 @@ views:
             entity: switch.adaptive_lighting_apartment_sleep_mode
             name: Sleep mode
             icon: mdi:sleep
-
-      - type: grid
-        cards:
-          - type: heading
-            heading: Scenes
-            icon: mdi:palette
-          - <<: *scene_button
-            entity: script.good_night
-            name: Good night
-            icon: mdi:bed
 
   # ── 4. Hallway (entrance) ──────────────────────────────────────────────
   - title: Hallway
@@ -357,6 +303,7 @@ views:
             icon: mdi:lightbulb-group
           - <<: *light_tile_full
             entity: light.hallway_lamp
+            name: Hallway lamp
 
   # ── 5. Cameras ─────────────────────────────────────────────────────────
   - title: Cameras
