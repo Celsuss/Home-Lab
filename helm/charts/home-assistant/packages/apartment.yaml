@@ -31,6 +31,8 @@ script:
       - action: light.turn_off
         target:
           entity_id: "{{ targets }}"
+        # One unreachable lamp mustn't stop Good night / Leaving home.
+        continue_on_error: true
 
   # Pauses everything that's playing (speakers, TV, Voice PE, Music
   # Assistant players). Players that can't pause are skipped, not fatal.
@@ -120,22 +122,39 @@ script:
           entity_id: input_boolean.romance_mode
       - condition: template
         value_template: "{{ targets | count > 0 }}"
-      # Saturated red uses only a bulb's red LEDs, so how bright it looks
-      # depends a lot on the bulb. Lamps listed in `brightness` get their own
-      # level; the rest use 40 %.
+      # Lamps listed in `brightness` get their own level; the rest use 40 %.
+      # Every call has continue_on_error, so one lamp that has dropped off
+      # the network (it can still show as available) doesn't stop the rest.
       - variables:
           brightness:
             light.living_room_ceiling_sofa: 90    # IKEA KAJPLATS: weak red
+          default_lamps: >
+            {{ targets | reject('in', brightness.keys() | list) | list }}
+          override_lamps: >
+            {{ targets | select('in', brightness.keys() | list) | list }}
+      - if:
+          - condition: template
+            value_template: "{{ default_lamps | count > 0 }}"
+        then:
+          - action: light.turn_on
+            target:
+              entity_id: "{{ default_lamps }}"
+            data:
+              rgb_color: [255, 0, 40]
+              brightness_pct: 40
+              transition: 2
+            continue_on_error: true
       - repeat:
-          for_each: "{{ targets }}"
+          for_each: "{{ override_lamps }}"
           sequence:
             - action: light.turn_on
               target:
                 entity_id: "{{ repeat.item }}"
               data:
                 rgb_color: [255, 0, 40]
-                brightness_pct: "{{ brightness.get(repeat.item, 40) }}"
+                brightness_pct: "{{ brightness[repeat.item] }}"
                 transition: 2
+              continue_on_error: true
 
   # Back to normal, lamps stay on. Lamps Adaptive Lighting manages get
   # their manual-control flag cleared and the current curve re-applied;
@@ -170,6 +189,7 @@ script:
             data:
               color_temp_kelvin: 2700
               transition: 2
+            continue_on_error: true
       - if:
           - condition: template
             value_template: "{{ lit_adaptive | count > 0 }}"
@@ -184,6 +204,7 @@ script:
               entity_id: switch.adaptive_lighting_apartment
               lights: "{{ lit_adaptive }}"
               transition: 2
+            continue_on_error: true
 
 # Living room movie light. Setting it counts as a manual change for Adaptive
 # Lighting (take_over_control), so the curve leaves the sofa light alone
