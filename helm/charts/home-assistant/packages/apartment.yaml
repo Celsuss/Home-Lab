@@ -92,7 +92,7 @@ script:
         else:
           - action: script.romance_on
 
-  # Every colour-capable lamp on, dim romantic red. ESPHome lights (the
+  # Every colour-capable lamp on, romantic red. ESPHome lights (the
   # Voice PE LED ring) are skipped, as in all_lights_off. Adaptive Lighting
   # sees this as a manual change and leaves these lamps alone until
   # romance_off hands them back.
@@ -120,13 +120,22 @@ script:
           entity_id: input_boolean.romance_mode
       - condition: template
         value_template: "{{ targets | count > 0 }}"
-      - action: light.turn_on
-        target:
-          entity_id: "{{ targets }}"
-        data:
-          rgb_color: [255, 0, 40]
-          brightness_pct: 40
-          transition: 2
+      # Saturated red uses only a bulb's red LEDs, so how bright it looks
+      # depends a lot on the bulb. Lamps listed in `brightness` get their own
+      # level; the rest use 40 %.
+      - variables:
+          brightness:
+            light.living_room_ceiling_sofa: 90    # IKEA KAJPLATS: weak red
+      - repeat:
+          for_each: "{{ targets }}"
+          sequence:
+            - action: light.turn_on
+              target:
+                entity_id: "{{ repeat.item }}"
+              data:
+                rgb_color: [255, 0, 40]
+                brightness_pct: "{{ brightness.get(repeat.item, 40) }}"
+                transition: 2
 
   # Back to normal, lamps stay on. Lamps Adaptive Lighting manages get
   # their manual-control flag cleared and the current curve re-applied;
