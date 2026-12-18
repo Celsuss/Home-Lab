@@ -466,6 +466,9 @@ config:
                 - title: RomM
                   url: https://romm.homelab.local/
                   icon: sh:romm
+                - title: Grimoire
+                  url: https://grimoire.homelab.local/
+                  icon: mdi:dice-d20
                 - title: Home Assistant
                   url: https://home-assistant.homelab.local/
                   icon: sh:home-assistant
