@@ -93,6 +93,9 @@ views:
               - type: light-brightness
             features_position: bottom
           - <<: *light_tile
+            entity: light.living_room_ceiling_sofa
+            name: Ceiling (sofa)
+          - <<: *light_tile
             entity: light.living_room_floor_lamp
           # On/off lamp on GRILLPLATS plug 1 (switch shown as light); tapping
           # the tile toggles it instead of opening the more-info dialog.
@@ -219,6 +222,9 @@ views:
             features_position: bottom
             grid_options:
               columns: full
+          - <<: *light_tile_full
+            entity: light.living_room_ceiling_sofa
+            name: Ceiling (sofa)
           - <<: *light_tile_full
             entity: light.living_room_floor_lamp
           - <<: *plug_light_tile

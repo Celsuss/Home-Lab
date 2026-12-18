@@ -118,7 +118,8 @@ tag tarball (checksummed), and reinstalls it whenever the installed
 `version` and `sha256` and push. Don't also install these through HACS.
 
 Currently: **Adaptive Lighting**, configured in `packages/adaptive_lighting.yaml`.
-It makes `light.bedroom_ceiling` and `light.hallway_lamp` follow the sun, and
+It makes `light.bedroom_ceiling`, `light.hallway_lamp` and
+`light.living_room_ceiling_sofa` follow the sun, and
 creates `switch.adaptive_lighting_apartment` and
 `switch.adaptive_lighting_apartment_sleep_mode` (both on the Bedroom view).
 
