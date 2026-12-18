@@ -1,6 +1,11 @@
 # Apartment scenes and scripts — docs/plans/2026-10-20-apartment-dashboard.md,
 # Phase 4. The first entry is the "All lights off" quick action from
 # docs/plans/2026-11-09-all-lights-off-button.md.
+input_boolean:
+  romance_mode:
+    name: Romance mode
+    icon: mdi:heart
+
 script:
   all_lights_off:
     alias: All lights off
@@ -18,6 +23,9 @@ script:
            | reject('in', integration_entities('esphome'))
            | list }}
     sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.romance_mode
       - condition: template
         value_template: "{{ targets | count > 0 }}"
       - action: light.turn_off
@@ -66,6 +74,107 @@ script:
     sequence:
       - action: script.stop_all_media
       - action: script.all_lights_off
+
+  # Romance mode: one dashboard button toggles it via romance_toggle.
+  # input_boolean.romance_mode only records whether it's on (so the button
+  # lights up); the scripts below do the work.
+  romance_toggle:
+    alias: Romance (toggle)
+    icon: mdi:heart
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: input_boolean.romance_mode
+            state: "on"
+        then:
+          - action: script.romance_off
+        else:
+          - action: script.romance_on
+
+  # Every colour-capable lamp on, dim romantic red. ESPHome lights (the
+  # Voice PE LED ring) are skipped, as in all_lights_off. Adaptive Lighting
+  # sees this as a manual change and leaves these lamps alone until
+  # romance_off hands them back.
+  romance_on:
+    alias: Romance on
+    icon: mdi:heart
+    mode: single
+    variables:
+      targets: &romance_targets >
+        {% set color_modes = ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'] %}
+        {% set esphome = integration_entities('esphome') %}
+        {% set ns = namespace(lights=[]) %}
+        {% for l in states.light
+             if l.state != 'unavailable'
+             and l.entity_id not in esphome
+             and l.attributes.supported_color_modes is defined
+             and l.attributes.supported_color_modes
+                 | select('in', color_modes) | list | count > 0 %}
+          {% set ns.lights = ns.lights + [l.entity_id] %}
+        {% endfor %}
+        {{ ns.lights }}
+    sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.romance_mode
+      - condition: template
+        value_template: "{{ targets | count > 0 }}"
+      - action: light.turn_on
+        target:
+          entity_id: "{{ targets }}"
+        data:
+          rgb_color: [255, 0, 40]
+          brightness_pct: 40
+          transition: 2
+
+  # Back to normal, lamps stay on. Lamps Adaptive Lighting manages get
+  # their manual-control flag cleared and the current curve re-applied;
+  # any other colour lamp that's on goes to warm white.
+  romance_off:
+    alias: Romance off
+    icon: mdi:heart-off
+    mode: single
+    variables:
+      # Keep in sync with packages/adaptive_lighting.yaml.
+      adaptive: >
+        {{ ['light.bedroom_ceiling', 'light.hallway_lamp',
+            'light.living_room_ceiling_sofa'] }}
+      targets: *romance_targets
+      lit: >
+        {{ targets | select('is_state', 'on') | list }}
+      lit_adaptive: >
+        {{ lit | select('in', adaptive) | list }}
+      lit_other: >
+        {{ lit | reject('in', adaptive) | list }}
+    sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.romance_mode
+      - if:
+          - condition: template
+            value_template: "{{ lit_other | count > 0 }}"
+        then:
+          - action: light.turn_on
+            target:
+              entity_id: "{{ lit_other }}"
+            data:
+              color_temp_kelvin: 2700
+              transition: 2
+      - if:
+          - condition: template
+            value_template: "{{ lit_adaptive | count > 0 }}"
+        then:
+          - action: adaptive_lighting.set_manual_control
+            data:
+              entity_id: switch.adaptive_lighting_apartment
+              lights: "{{ lit_adaptive }}"
+              manual_control: false
+          - action: adaptive_lighting.apply
+            data:
+              entity_id: switch.adaptive_lighting_apartment
+              lights: "{{ lit_adaptive }}"
+              transition: 2
 
 # Living room movie light. Setting it counts as a manual change for Adaptive
 # Lighting (take_over_control), so the curve leaves the sofa light alone

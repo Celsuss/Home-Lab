@@ -86,6 +86,15 @@ views:
             entity: script.leaving_home
             name: Leaving home
             icon: mdi:door-open
+          # Shows romance_mode's state; tapping runs the toggle script.
+          - <<: *scene_button
+            entity: input_boolean.romance_mode
+            name: Romance
+            icon: mdi:heart
+            show_state: true
+            tap_action:
+              action: perform-action
+              perform_action: script.romance_toggle
 
       - type: grid
         cards:
