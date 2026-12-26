@@ -187,6 +187,7 @@ config:
                 - argoproj/argo-cd
                 - traefik/traefik
                 - ollama/ollama
+                - mostlygeek/llama-swap
                 - advplyr/audiobookshelf
                 - henrygd/beszel
                 - Donetick/donetick
@@ -402,6 +403,9 @@ config:
                 - title: Open-webUI
                   url: https://open-webui.homelab.local/
                   icon: sh:open-webui-light
+                - title: llama-swap
+                  url: https://llama-swap.homelab.local/
+                  icon: mdi:swap-horizontal
                 - title: cptr
                   url: https://cptr.homelab.local/
                   icon: mdi:laptop
