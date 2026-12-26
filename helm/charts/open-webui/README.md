@@ -59,6 +59,26 @@ problem, and `just smoke-search` checks it in one command.
 
 ## Upgrade notes
 
+### 0.11.4 → 0.14.3 (2026-12-26)
+
+Spans 0.12.x, 0.13.x and 0.14.x, including one-way SQLite schema migrations
+and important security patches (0.14.1–0.14.3). Snapshot the PVC before
+deploying if you want a clean rollback path (same command as below).
+
+Notable changes to expect after the upgrade:
+
+- **Faster SQLite & JSON:** Backend switched to `orjson` (0.12) plus major
+  SQLite query optimizations across Notes, Knowledge search, and long chats
+  (0.14.2).
+- **UI & chat controls:** Model controls moved next to the message input box
+  (0.13) / `+` menu (0.14.3). Hard-refresh (`Ctrl+Shift+R`) after upgrade to
+  clear cached frontend bundles.
+- **Unbounded sub-agents & higher tool-call cap (0.13):** Sub-agent limits
+  default to unbounded and tool-call iterations raised to 1,024 (configurable
+  under Admin → Settings or via `CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS`).
+- **New features:** Tabbed Workspace & native coding-agent presets (0.13),
+  note wikilinks `[[...]]`, Team Sharing, and scheduled automations (0.14).
+
 ### 0.9.6 → 0.11.4 (2026-09-23)
 
 Eight releases in one hop. 0.10.0, 0.11.0 and 0.11.1 each ship **one-way** SQLite
