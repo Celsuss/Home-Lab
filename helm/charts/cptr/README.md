@@ -136,8 +136,8 @@ Then `vault.enabled: true` (already set) lets the VaultStaticSecret sync it to
 ### 3. Mint the Claude Code token and put it in Vault (before the pod starts)
 
 `claude setup-token` needs an interactive browser login, so run it on the desktop. It
-prints a token valid for ~1 year and saves it nowhere. Use a **new** token rather than
-openhands' — separate tokens can be revoked independently.
+prints a token valid for ~1 year and saves it nowhere. Use a token minted for cptr
+alone, so it can be revoked independently.
 
 ```bash
 claude setup-token
@@ -225,7 +225,7 @@ terms because it is the **unmodified binary, signed in by the subscriber, used b
 subscriber**. What would not be: giving the token to Open WebUI or any other app, or
 exposing this as a generic model API for other consumers. Keep the gateway reachable from
 Open WebUI only (the NetworkPolicy does) and the `cptr.*` models visible to your user only.
-Usage is shared with the desktop and openhands — one budget.
+Usage is shared with the desktop — one budget.
 
 Env vars are read at pod start, so a rotated token needs a restart:
 

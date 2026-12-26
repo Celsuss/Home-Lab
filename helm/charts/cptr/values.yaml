@@ -37,7 +37,7 @@ vault:
   # Key inside the synced secret holding the sk-cptr-... gateway key.
   apiKeyKey: api-key
   # `claude setup-token` output (~1 year, Pro/Max), exposed to the pod as
-  # CLAUDE_CODE_OAUTH_TOKEN. A separate token from openhands' so each can be
+  # CLAUDE_CODE_OAUTH_TOKEN. Use a token minted for cptr alone so it can be
   # revoked on its own. Read at pod start only: rotating it needs a restart.
   claudeTokenKey: claude-code-oauth-token
 

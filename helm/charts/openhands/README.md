@@ -1,5 +1,13 @@
 # openhands (OpenHands Agent Canvas)
 
+> **Not deployed.** Removed from the cluster on 2026-12-26 (barely used, and
+> the node was near its pod limit). The chart is kept for reference only: there
+> is no ArgoCD Application or Glance link for it. To bring it back, restore
+> `helm/charts/root-app/templates/openhands-app.yaml` from git history (add the
+> `resources-finalizer.argocd.argoproj.io` finalizer this time, so deleting
+> the Application also deletes what it deployed), then follow the Kanidm and
+> Vault setup below.
+
 A browser UI for an AI software engineer: describe a task, and an agent plans it,
 edits files, runs commands and iterates. Deployed as upstream's **all-in-one
 `agent-canvas` image** (React frontend + agent-server + automation server behind

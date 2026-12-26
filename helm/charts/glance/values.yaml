@@ -405,9 +405,6 @@ config:
                 - title: cptr
                   url: https://cptr.homelab.local/
                   icon: mdi:laptop
-                - title: OpenHands
-                  url: https://openhands.homelab.local/canvas/
-                  icon: mdi:robot
                 - title: ComfyUI
                   url: https://comfyui.homelab.local/
                   icon: sh:comfyui

@@ -1,6 +1,6 @@
 ---
 # Named (not `default`) because ai-workloads is shared with open-webui, cptr,
-# open-terminal, openhands and second-brain. `vso-service-account`
+# open-terminal and second-brain. `vso-service-account`
 # already exists in this namespace and is unmanaged; this chart references it
 # and must NOT create it, or ArgoCD ends up in the shared-ServiceAccount
 # OutOfSync loop.

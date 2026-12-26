@@ -116,41 +116,6 @@ kanidm system oauth2 show-basic-secret argocd
 vault kv put secret/homelab/argocd/oidc client-secret=<secret-from-above>
 ```
 
-### OpenHands
-
-OpenHands has no user model of its own, so an `oauth2-proxy` sits in front of it
-and is the OAuth2 client. Unlike the ArgoCD client, PKCE stays enabled and access
-is restricted to a dedicated group rather than `sso_users` — the token is worth a
-shell in the agent's container and the whole Claude subscription.
-
-```bash
-kanidm group create openhands_users
-kanidm group add-members openhands_users <your username>
-
-kanidm system oauth2 create openhands "OpenHands" https://openhands.homelab.local
-
-# LAN ingress only. The tailnet path deliberately does not use this client:
-# an OIDC login sends the browser to kanidm.homelab.local, and `.local` is
-# reserved for mDNS (RFC 6762), so phones intercept it before any unicast
-# resolver - Tailscale split DNS included. Measured, not assumed. The tailnet
-# is gated by Tailscale device auth instead; see helm/charts/openhands/README.md.
-kanidm system oauth2 add-redirect-url openhands https://openhands.homelab.local/oauth2/callback
-
-# The scope map IS the access control: Kanidm refuses to issue a token to
-# anyone outside this group, which is why oauth2-proxy runs --email-domain=*
-kanidm system oauth2 update-scope-map openhands openhands_users openid profile email groups
-kanidm system oauth2 prefer-short-username openhands
-
-# oauth2-proxy wants an email claim; Kanidm emits one only if `mail` is set.
-kanidm person update <your username> --mail <your username>@homelab.local
-
-kanidm system oauth2 show-basic-secret openhands
-vault kv put secret/homelab/openhands-auth \
-  client-id="openhands" \
-  client-secret="<secret-from-above>" \
-  cookie-secret="$(openssl rand -base64 32 | tr -- '+/' '-_')"
-```
-
 ## Troubleshooting
 
 ### TLS certificate issues
