@@ -119,12 +119,17 @@ pointing at your installed homelab CA cert, or use the Tailscale URL
 
 ## Tuning notes
 
-- `--fit on --fit-target 1536 --fit-ctx 65536` auto-splits Qwen4's MoE layers
-  between GPU and CPU on each load while leaving ~1.5 GiB free VRAM for the
-  Arch desktop.
-- If you want a fixed manual split instead, replace `--fit on --fit-target 1536 --fit-ctx 65536`
-  in `values.yaml` with `--fit off --n-cpu-moe 22` (lower the number to put
-  more MoE layers on GPU; raise it if you hit CUDA OOM).
+- `--moe-cache-fit` combined with `--fit on --fit-target 1536 --fit-ctx 65536`
+  auto-splits Qwen4's MoE layers between GPU hot-expert cache and CPU RAM on
+  each load while leaving ~1.5 GiB free VRAM for the Arch desktop. Do **not**
+  add `-ngl 99` alongside `--fit on` (setting `n_gpu_layers` explicitly causes
+  `--fit` to abort and OOM the 16 GiB card).
+- `--spec-type draft-mtp` enables Qwen4's embedded Multi-Token Prediction
+  layer (`blk.40.nextn.*`) for faster code generation (~64 tok/s measured on
+  this node with `UD-Q3_K_XL` at 64k context).
+- If you want a fixed manual split instead, replace `--moe-cache-fit --fit on --fit-target 1536 --fit-ctx 65536`
+  in `values.yaml` with `--fit off -ngl 99 --n-cpu-moe 22` (lower the number to
+  put more MoE layers on GPU; raise it if you hit CUDA OOM).
 - If `UD-Q3_K_XL` feels slow or tight on RAM, test `qwen4-35b-a3b-iq2`
   (`UD-IQ2_XXS`, ~15.1 GB trunk), which keeps more MoE layers on the GPU.
 
