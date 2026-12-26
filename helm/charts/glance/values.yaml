@@ -197,7 +197,6 @@ config:
                 - kanidm/kanidm
                 - karakeep-app/karakeep
                 - Kareadita/Kavita
-                - khoj-ai/khoj
                 - open-webui/open-webui
                 - TandoorRecipes/recipes
                 - louislam/uptime-kuma
@@ -418,12 +417,6 @@ config:
                 - title: Beszel
                   url: https://beszel.homelab.local/
                   icon: sh:beszel-light
-                - title: Khoj
-                  url: https://khoj.homelab.local/
-                  icon: sh:khoj
-                - title: Khoj-admin
-                  url: https://khoj.homelab.local/server/admin/
-                  icon: sh:khoj
                 - title: Uptime Kuma
                   url: https://uptime-kuma.homelab.local
                   icon: sh:uptime-kuma

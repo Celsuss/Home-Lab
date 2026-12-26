@@ -37,24 +37,6 @@ backups:
     schedule: "0 0 * * *"
     tier: 1
 
-  - name: khoj-postgres
-    namespace: ai-workloads
-    pvcName: postgres-data-khoj-app-postgres-0
-    schedule: "30 0 * * *"
-    tier: 1
-
-  - name: khoj-redis
-    namespace: ai-workloads
-    pvcName: redis-data-khoj-app-redis-0
-    schedule: "0 1 * * *"
-    tier: 1
-
-  - name: khoj-server
-    namespace: ai-workloads
-    pvcName: khoj-app-server-pvc
-    schedule: "30 1 * * *"
-    tier: 1
-
   - name: tandoor-postgres
     namespace: tandoor
     pvcName: tandoor-recipes-postgres
@@ -207,18 +189,6 @@ vsoNamespaces:
 # PostgreSQL logical dump CronJobs (run before PVC backup for consistency)
 # ---------------------------------------------------------------------------
 databaseDumps:
-  - name: khoj-pg-dump
-    namespace: ai-workloads
-    schedule: "30 23 * * *"
-    host: khoj-app-postgres
-    port: 5432
-    database: khoj_production
-    user: khoj
-    secretName: khoj-app-secrets
-    secretKey: POSTGRES_PASSWORD
-    dumpPvc: khoj-app-server-pvc
-    dumpDir: /backups
-
   - name: tandoor-pg-dump
     namespace: tandoor
     schedule: "45 23 * * *"

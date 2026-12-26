@@ -42,7 +42,6 @@ variable "monitored_services" {
     jellyfin        = { url = "https://jellyfin.homelab.local" }
     kanidm          = { url = "https://kanidm.homelab.local" }
     karakeep        = { url = "https://karakeep.homelab.local" }
-    khoj            = { url = "https://khoj.homelab.local" }
     # No Traefik ingress (Tailscale only), so probe the Service directly.
     ollama          = { url = "http://ollama.ai-workloads.svc.cluster.local:11434", interval = 120 }
     open-webui      = { url = "https://open-webui.homelab.local" }

@@ -1,5 +1,13 @@
 # Khoj AI second brain
 
+> **Not deployed.** Removed from the cluster on 2026-12-26 (unused, and the
+> node was near its pod limit). The chart is kept for reference only: there is
+> no ArgoCD Application, Uptime Kuma monitor, Glance link or VolSync backup for
+> it. To bring it back, restore `helm/charts/root-app/templates/khoj-app.yaml`
+> and the `khoj-*` entries in `helm/charts/volsync-backups/values.yaml` from git
+> history. Note that this chart creates the shared `vso-service-account` in
+> `ai-workloads`, which open-webui also creates.
+
 ## Secrets
 
 Secrets are managed via Vault and synced by the Vault Secrets Operator.

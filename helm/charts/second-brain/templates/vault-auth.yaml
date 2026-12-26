@@ -1,6 +1,6 @@
 ---
 # Named (not `default`) because ai-workloads is shared with open-webui, cptr,
-# open-terminal, openhands and khoj - a second VaultAuth called `default` would
+# open-terminal and openhands - a second VaultAuth called `default` would
 # fight over ownership. `vso-service-account` already exists in this namespace
 # and is unmanaged; this chart references it and must NOT create it, or ArgoCD
 # ends up in the shared-ServiceAccount OutOfSync loop.

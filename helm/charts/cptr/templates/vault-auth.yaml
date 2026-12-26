@@ -1,6 +1,6 @@
 {{- if .Values.vault.enabled }}
 ---
-# Named (not `default`) because ai-workloads is shared with open-webui, khoj,
+# Named (not `default`) because ai-workloads is shared with open-webui,
 # open-terminal and others - a second VaultAuth called `default` would fight
 # over ownership. `vso-service-account` already exists in this namespace; this
 # chart only references it, it does not create it.
