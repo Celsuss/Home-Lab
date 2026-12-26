@@ -1,0 +1,1 @@
+{{ include "homelab-common.tailscale-ingress" (dict "Values" .Values "fullname" (include "llama-swap.fullname" .) "labels" (include "llama-swap.labels" . | trim) "namespace" .Values.namespace) }}

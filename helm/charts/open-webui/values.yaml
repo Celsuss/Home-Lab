@@ -22,6 +22,15 @@ securityContext: {}
 env:
   - name: OLLAMA_BASE_URL
     value: "http://ollama.ai-workloads.svc.cluster.local:11434"
+  # --- OpenAI-compatible backend (llama-swap) ---
+  # PersistentConfig: seeds a fresh DB; on the running install, also add/verify
+  # this connection in Admin Panel -> Settings -> Connections -> OpenAI API.
+  - name: ENABLE_OPENAI_API
+    value: "True"
+  - name: OPENAI_API_BASE_URLS
+    value: "http://llama-swap.ai-workloads.svc.cluster.local:8080/v1"
+  - name: OPENAI_API_KEYS
+    value: "not-needed"
   - name: WEBUI_SECRET_KEY
     valueFrom:
       secretKeyRef:

@@ -1,0 +1,14 @@
+apiVersion: v2
+name: llama-swap
+description: A Helm chart for llama-swap with llama.cpp (CUDA) for on-demand local LLM inference
+
+type: application
+
+version: 0.1.0
+
+appVersion: "unified-cuda13"
+
+dependencies:
+  - name: homelab-common
+    version: 0.1.0
+    repository: "file://../homelab-common"

@@ -29,6 +29,10 @@ input_boolean:
 automation:
   - id: morning_briefing
     alias: "Morning briefing: calendar, chores and lab status"
+    # Disabled while testing llama-swap alongside Ollama (Option D) so daily
+    # scheduled Ollama calls don't collide with llama-swap on the shared GPU.
+    # Remove this line once HA moves onto llama-swap (Option C).
+    initial_state: false
     description: >
       At 07:00, ask the Ollama agent for today's calendar, due chores and
       anything down in the lab, and send the answer to Telegram (and speak it
@@ -72,6 +76,10 @@ automation:
 
   - id: evening_chore_nudge
     alias: "Evening chore nudge"
+    # Disabled while testing llama-swap alongside Ollama (Option D) so daily
+    # scheduled Ollama calls don't collide with llama-swap on the shared GPU.
+    # Remove this line once HA moves onto llama-swap (Option C).
+    initial_state: false
     description: >
       At 19:00, ask the Ollama agent whether any chore is due today or
       overdue. Telegram only (no speaker in the evening), and nothing is sent
