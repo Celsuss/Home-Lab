@@ -426,7 +426,7 @@ config:
                   icon: sh:audiobookshelf
                 - title: Ezbookkeeping
                   url: https://ezbookkeeping.homelab.local/
-                  icon: sh:ezbookkeeping
+                  icon: sh:ezbookkeeping.png
                 - title: Kanidm
                   url: https://kanidm.homelab.local/
                   icon: sh:kanidm
@@ -438,7 +438,7 @@ config:
                   icon: sh:tandoor-recipes
                 - title: Hashicorp Vault
                   url: https://vault.homelab.local/
-                  icon: sh:vault
+                  icon: sh:hashicorp-vault
                 - title: Jellyfin
                   url: https://jellyfin.homelab.local/
                   icon: sh:jellyfin
