@@ -164,8 +164,8 @@ config:
               hour-format: 24h
             - type: markets
               markets:
-                - symbol: SPY
-                  name: S&P 500
+                - symbol: ANT
+                  name: Anthropic
                 - symbol: BTC-USD
                   name: Bitcoin
                 - symbol: NVDA
