@@ -133,6 +133,12 @@ models:
       dir: vae
       url: https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors
       sha256: 868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3
+    # BiRefNet (MIT license, commercial use permitted) for native ComfyUI
+    # background removal (LoadBackgroundRemovalModel -> RemoveBackground).
+    - name: birefnet.safetensors
+      dir: background_removal
+      url: https://huggingface.co/Comfy-Org/BiRefNet/resolve/main/background_removal/birefnet.safetensors
+      sha256: 9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154
 
 tolerations: []
 
