@@ -18,6 +18,9 @@ spec:
     metadata:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if .Values.comfyuiScaler.enabled }}
+        checksum/scripts: {{ include (print $.Template.BasePath "/scripts-configmap.yaml") . | sha256sum }}
+        {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -71,6 +74,11 @@ spec:
             - name: config
               mountPath: /etc/llama-swap/config
               readOnly: true
+            {{- if .Values.comfyuiScaler.enabled }}
+            - name: scripts
+              mountPath: /etc/llama-swap/scripts
+              readOnly: true
+            {{- end }}
       volumes:
         - name: models
           {{- if .Values.persistence.enabled }}
@@ -82,6 +90,12 @@ spec:
         - name: config
           configMap:
             name: {{ include "llama-swap.fullname" . }}-cm
+        {{- if .Values.comfyuiScaler.enabled }}
+        - name: scripts
+          configMap:
+            name: {{ include "llama-swap.fullname" . }}-scripts-cm
+            defaultMode: 0755
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

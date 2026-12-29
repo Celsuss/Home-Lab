@@ -1,0 +1,254 @@
+{{- if .Values.comfyuiScaler.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "llama-swap.fullname" . }}-scripts-cm
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "llama-swap.labels" . | nindent 4 }}
+data:
+  comfyui-k8s.py: |
+    #!/usr/bin/env python3
+    """Scale a Kubernetes Deployment 0 <-> 1 as a llama-swap cmd/cmdStop hook.
+
+    Used by llama-swap's `comfyui_auto` model so ComfyUI runs only on demand
+    and reclaims 100% of GPU VRAM and host RAM when idle or swapped out.
+    """
+
+    import argparse
+    import json
+    import os
+    import signal
+    import ssl
+    import sys
+    import time
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    SA_DIR = "/var/run/secrets/kubernetes.io/serviceaccount"
+
+
+    def log(msg: str) -> None:
+        print(f"[comfyui-k8s] {msg}", flush=True)
+
+
+    class KubeClient:
+        def __init__(self) -> None:
+            host = os.environ["KUBERNETES_SERVICE_HOST"]
+            port = os.environ["KUBERNETES_SERVICE_PORT"]
+            if ":" in host and not host.startswith("["):
+                host = f"[{host}]"
+            self.base = f"https://{host}:{port}"
+            with open(os.path.join(SA_DIR, "token"), "r", encoding="utf-8") as fh:
+                self.token = fh.read().strip()
+            self.ssl_ctx = ssl.create_default_context(
+                cafile=os.path.join(SA_DIR, "ca.crt")
+            )
+
+        def request(self, method: str, path: str, body=None, content_type=None, retries: int = 3):
+            url = self.base + path
+            data = None
+            headers = {
+                "Authorization": f"Bearer {self.token}",
+                "Accept": "application/json",
+            }
+            if body is not None:
+                data = json.dumps(body).encode("utf-8")
+                headers["Content-Type"] = content_type or "application/json"
+
+            last_err = None
+            for attempt in range(retries):
+                req = urllib.request.Request(url, data=data, headers=headers, method=method)
+                try:
+                    with urllib.request.urlopen(req, context=self.ssl_ctx, timeout=15) as resp:
+                        return json.loads(resp.read().decode("utf-8"))
+                except urllib.error.HTTPError as err:
+                    detail = err.read().decode("utf-8", errors="replace")
+                    if err.code >= 500 and attempt + 1 < retries:
+                        last_err = RuntimeError(f"HTTP {err.code} on {method} {path}: {detail}")
+                        time.sleep(1)
+                        continue
+                    raise RuntimeError(f"HTTP {err.code} on {method} {path}: {detail}") from err
+                except urllib.error.URLError as err:
+                    last_err = err
+                    if attempt + 1 < retries:
+                        time.sleep(1)
+                        continue
+                    raise
+            raise last_err  # pragma: no cover
+
+        def get_deployment(self, namespace: str, deployment: str) -> dict:
+            return self.request(
+                "GET", f"/apis/apps/v1/namespaces/{namespace}/deployments/{deployment}"
+            )
+
+        def get_scale(self, namespace: str, deployment: str) -> dict:
+            return self.request(
+                "GET", f"/apis/apps/v1/namespaces/{namespace}/deployments/{deployment}/scale"
+            )
+
+        def set_replicas(self, namespace: str, deployment: str, replicas: int) -> dict:
+            return self.request(
+                "PATCH",
+                f"/apis/apps/v1/namespaces/{namespace}/deployments/{deployment}/scale",
+                body={"spec": {"replicas": replicas}},
+                content_type="application/merge-patch+json",
+            )
+
+        def list_pods(self, namespace: str, match_labels: dict) -> list:
+            selector = ",".join(f"{k}={v}" for k, v in sorted(match_labels.items()))
+            query = urllib.parse.urlencode({"labelSelector": selector})
+            resp = self.request("GET", f"/api/v1/namespaces/{namespace}/pods?{query}")
+            return resp.get("items", [])
+
+
+    def describe_pods(pods: list) -> str:
+        if not pods:
+            return "no pods scheduled yet"
+        parts = []
+        for pod in pods:
+            name = pod.get("metadata", {}).get("name", "?")
+            status = pod.get("status", {})
+            phase = status.get("phase", "Unknown")
+            deleting = " (Terminating)" if pod.get("metadata", {}).get("deletionTimestamp") else ""
+            detail = ""
+            for init_st in status.get("initContainerStatuses", []):
+                state = init_st.get("state", {})
+                if "running" in state:
+                    detail = f", init={init_st['name']}"
+                    break
+                if "waiting" in state:
+                    reason = state["waiting"].get("reason", "Waiting")
+                    detail = f", init={init_st['name']}:{reason}"
+                    break
+            if not detail:
+                for cst in status.get("containerStatuses", []):
+                    if cst.get("ready"):
+                        detail = ", Ready"
+                    else:
+                        state = cst.get("state", {})
+                        if "waiting" in state:
+                            detail = f", {state['waiting'].get('reason', 'Waiting')}"
+                        else:
+                            detail = ", starting"
+            parts.append(f"{name}={phase}{deleting}{detail}")
+        return "; ".join(parts)
+
+
+    def cmd_start(args: argparse.Namespace) -> int:
+        stopping = False
+
+        def handle_signal(signum, _frame):
+            nonlocal stopping
+            stopping = True
+
+        signal.signal(signal.SIGTERM, handle_signal)
+        signal.signal(signal.SIGINT, handle_signal)
+
+        kube = KubeClient()
+        deploy = kube.get_deployment(args.namespace, args.deployment)
+        match_labels = deploy.get("spec", {}).get("selector", {}).get("matchLabels", {})
+        if not match_labels:
+            match_labels = {"app.kubernetes.io/name": args.deployment}
+
+        kube.set_replicas(args.namespace, args.deployment, 1)
+        log(f"Scaled deployment/{args.namespace}/{args.deployment} to 1")
+
+        last_summary = None
+        while not stopping:
+            try:
+                scale = kube.get_scale(args.namespace, args.deployment)
+                spec_replicas = scale.get("spec", {}).get("replicas", 0)
+                status_replicas = scale.get("status", {}).get("replicas", 0)
+                if spec_replicas == 0 and status_replicas == 0:
+                    log("Deployment scaled to 0; exiting supervisor.")
+                    return 0
+                pods = kube.list_pods(args.namespace, match_labels)
+                summary = describe_pods(pods)
+                if summary != last_summary:
+                    log(f"Pod status: {summary}")
+                    last_summary = summary
+            except Exception as err:
+                log(f"Transient status check error: {err}")
+
+            # Sleep in short slices so SIGTERM from cmdStop is handled immediately.
+            end = time.monotonic() + args.poll
+            while not stopping and time.monotonic() < end:
+                time.sleep(0.25)
+
+        log("Received stop signal; exiting supervisor.")
+        return 0
+
+
+    def cmd_stop(args: argparse.Namespace) -> int:
+        kube = KubeClient()
+        deploy = kube.get_deployment(args.namespace, args.deployment)
+        match_labels = deploy.get("spec", {}).get("selector", {}).get("matchLabels", {})
+        if not match_labels:
+            match_labels = {"app.kubernetes.io/name": args.deployment}
+
+        kube.set_replicas(args.namespace, args.deployment, 0)
+        log(
+            f"Scaled deployment/{args.namespace}/{args.deployment} to 0; "
+            f"waiting up to {args.wait}s for pods to terminate..."
+        )
+
+        deadline = time.monotonic() + args.wait
+        last_summary = None
+        while True:
+            pods = kube.list_pods(args.namespace, match_labels)
+            if not pods:
+                log("All ComfyUI pods terminated (VRAM and RAM released).")
+                break
+            summary = describe_pods(pods)
+            if summary != last_summary:
+                log(f"Waiting for termination: {summary}")
+                last_summary = summary
+            if time.monotonic() >= deadline:
+                log(f"Timed out after {args.wait}s waiting for pods to terminate.")
+                break
+            time.sleep(1.0)
+
+        if args.pid and args.pid > 1:
+            try:
+                os.kill(args.pid, signal.SIGTERM)
+                log(f"Sent SIGTERM to supervisor PID {args.pid}")
+            except ProcessLookupError:
+                pass
+            wait_pid = time.monotonic() + 5.0
+            while time.monotonic() < wait_pid:
+                try:
+                    os.kill(args.pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.2)
+
+        return 0
+
+
+    def main() -> int:
+        parser = argparse.ArgumentParser(description="Scale ComfyUI Deployment for llama-swap")
+        sub = parser.add_subparsers(dest="action", required=True)
+
+        p_start = sub.add_parser("start")
+        p_start.add_argument("--namespace", required=True)
+        p_start.add_argument("--deployment", required=True)
+        p_start.add_argument("--poll", type=float, default=2.0)
+
+        p_stop = sub.add_parser("stop")
+        p_stop.add_argument("--namespace", required=True)
+        p_stop.add_argument("--deployment", required=True)
+        p_stop.add_argument("--pid", type=int, default=0)
+        p_stop.add_argument("--wait", type=int, default=50)
+
+        args = parser.parse_args()
+        if args.action == "start":
+            return cmd_start(args)
+        return cmd_stop(args)
+
+
+    if __name__ == "__main__":
+        sys.exit(main())
+{{- end }}

@@ -1,0 +1,40 @@
+{{- if .Values.comfyuiScaler.enabled }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "llama-swap.fullname" . }}-comfyui-scaler
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "llama-swap.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames:
+      - {{ .Values.comfyuiScaler.deploymentName | quote }}
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames:
+      - {{ .Values.comfyuiScaler.deploymentName | quote }}
+    verbs: ["get", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "llama-swap.fullname" . }}-comfyui-scaler
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "llama-swap.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "llama-swap.serviceAccountName" . }}
+    namespace: {{ .Values.namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "llama-swap.fullname" . }}-comfyui-scaler
+{{- end }}

@@ -15,6 +15,13 @@ serviceAccount:
   annotations: {}
   name: ""
 
+# Allow llama-swap to scale the ComfyUI Deployment 0 <-> 1 on demand via
+# comfyui_auto (/comfyui/). Creates a least-privilege namespaced Role/RoleBinding
+# and mounts /etc/llama-swap/scripts/comfyui-k8s.py.
+comfyuiScaler:
+  enabled: true
+  deploymentName: comfyui
+
 env:
   - name: LLAMA_SWAP_CONFIG
     value: "/etc/llama-swap/config/config.yaml"
@@ -139,8 +146,9 @@ config: |
       --min-p 0.0
 
   # Single exclusive GPU group: only one model can occupy VRAM at a time.
-  # Future Home Assistant models (Option C) will join this group so HA and
-  # coding cleanly swap without ever colliding on VRAM.
+  # ComfyUI joins this group so starting a coding prompt evicts ComfyUI (and
+  # vice versa) before loading weights onto the shared RTX 4070 Ti SUPER.
+  # Future Home Assistant models (Option C) will also join this group.
   groups:
     gpu:
       swap: true
@@ -148,6 +156,7 @@ config: |
       members:
         - "qwen4-35b-a3b"
         - "qwen4-35b-a3b-iq2"
+        - "comfyui_auto"
 
   models:
     # Primary coding + Open WebUI model (~18.5 GB trunk + ~11.5 GB lazy Engram).
@@ -176,6 +185,29 @@ config: |
         ${qwen4-flags}
       ttl: 300
       checkEndpoint: /health
+
+    # On-demand ComfyUI fronted at /comfyui/. Reserved model ID `comfyui_auto`
+    # automatically ignores ComfyUI's persistent browser WebSocket and UI
+    # polling paths so idle TTL unloads fire even with a tab left open.
+    # Scales deployment/comfyui 0 <-> 1 to reclaim 100% of VRAM and RAM.
+    "comfyui_auto":
+      name: "ComfyUI (FLUX.2 Klein 4B)"
+      description: "On-demand image generation; scales the comfyui pod 0 <-> 1"
+      cmd: >-
+        python3 /etc/llama-swap/scripts/comfyui-k8s.py start
+        --namespace ai-workloads
+        --deployment comfyui
+      cmdStop: >-
+        python3 /etc/llama-swap/scripts/comfyui-k8s.py stop
+        --namespace ai-workloads
+        --deployment comfyui
+        --pid ${PID}
+        --wait 50
+      proxy: http://comfyui.ai-workloads.svc.cluster.local:8188
+      checkEndpoint: /
+      ttl: 600
+      unloadTimeout: 60
+      unlisted: true
 
     # Option C placeholder (keep commented until HA moves off Ollama):
     # "gemma4-12b":

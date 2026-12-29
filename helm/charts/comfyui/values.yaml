@@ -1,7 +1,13 @@
 ---
-# Scaled to 0 (2026-11-13): ComfyUI keeps models resident in VRAM (~10.6 GB)
-# indefinitely, starving Ollama. Restore to 1 once an idle-unload is in place.
+# Resting state is 0 replicas so idle ComfyUI holds 0 MiB VRAM / 0 MiB RAM.
+# llama-swap scales this Deployment 0 <-> 1 on demand via `comfyui_auto`
+# (https://llama-swap.homelab.local/comfyui/), and ArgoCD ignores /spec/replicas
+# drift (see helm/charts/root-app/templates/comfyui-app.yaml).
 replicaCount: 0
+
+# Keep shutdown bounded inside llama-swap's cmdStop wait (50s) and unloadTimeout (60s)
+# so GPU VRAM is guaranteed free before llama-swap swaps in an LLM.
+terminationGracePeriodSeconds: 30
 
 namespace: ai-workloads
 
@@ -12,10 +18,9 @@ image:
   pullPolicy: IfNotPresent
   # Pin to a dated build, not bare "latest" — a "latest" entrypoint change is
   # what broke the pod (it now starts as the comfytoo user, not root).
-  # CUDA 13.0 so the entrypoint installs torch/torchvision/torchaudio from the
-  # cu130 index together (the 12.9 image mixed cu130 torch with cu129
-  # torchaudio and crashed on import). Driver 615 supports up to CUDA 13.4.
-  tag: "ubuntu24_cuda13.0-20261018"
+  # Stay on CUDA 13.0 so the entrypoint installs torch/torchvision/torchaudio
+  # from the cu130 index together (matching the existing venv on comfyui-pvc).
+  tag: "ubuntu24_cuda13.0-20261129"
 
 serviceAccount:
   create: true
@@ -40,6 +45,10 @@ env:
   # first boot; also sets ComfyUI-Manager's use_uv).
   - name: USE_UV
     value: "true"
+  # Skip pip/uv package upgrades on every pod wake-up for faster 0 -> 1 starts
+  # (first-time torch install on a fresh PVC still runs).
+  - name: USE_PIPUPGRADE
+    value: "false"
 
 podSecurityContext:
   fsGroup: 1000
@@ -57,8 +66,10 @@ service:
   port: 8188
   targetPort: 8188
 
+# Disabled: fronted by llama-swap at https://llama-swap.homelab.local/comfyui/
+# so requests wake the Deployment on demand and respect TTL / GPU mutual exclusion.
 ingress:
-  enabled: true
+  enabled: false
   className: "traefik"
   annotations:
     cert-manager.io/cluster-issuer: homelab-ca
@@ -131,6 +142,7 @@ nodeSelector: {}
 
 runtimeClassName: "nvidia"
 
+# Disabled: reachable over Tailscale via https://llama-swap.<tailnet>.ts.net/comfyui/.
 tailscale:
-  enabled: true
+  enabled: false
   serviceName: comfyui

@@ -13,6 +13,10 @@ shared RTX 4070 Ti SUPER.
 - **LAN (Traefik + homelab-ca TLS):** `https://llama-swap.homelab.local/v1` (web UI at `https://llama-swap.homelab.local/ui/`)
 - **Tailnet:** `https://llama-swap.<tailnet>.ts.net/v1`
 - **Anthropic Messages API:** same base URL without `/v1` (`/v1/messages` is served natively by `llama-server`)
+- **ComfyUI (on-demand, scale-to-zero):**
+  - LAN: `https://llama-swap.homelab.local/comfyui/`
+  - Tailnet: `https://llama-swap.<tailnet>.ts.net/comfyui/`
+  - In-cluster: `http://llama-swap.ai-workloads.svc.cluster.local:8080/comfyui`
 
 ## First-time setup (after ArgoCD sync)
 
@@ -132,6 +136,32 @@ pointing at your installed homelab CA cert, or use the Tailscale URL
   put more MoE layers on GPU; raise it if you hit CUDA OOM).
 - If `UD-Q3_K_XL` feels slow or tight on RAM, test `qwen4-35b-a3b-iq2`
   (`UD-IQ2_XXS`, ~15.1 GB trunk), which keeps more MoE layers on the GPU.
+
+## ComfyUI on-demand (`comfyui_auto`)
+
+ComfyUI is part of the exclusive `gpu` group via `llama-swap`'s reserved
+`comfyui_auto` model ID (`/comfyui/`):
+
+- **Wake on demand:** Visiting `https://llama-swap.homelab.local/comfyui/` (or
+  sending a `POST /comfyui/prompt`) evicts any loaded LLM, scales
+  `deployment/comfyui` in `ai-workloads` from `0` to `1`, waits for ComfyUI to
+  answer `/`, and proxies the request (~20–45 s warm boot from `comfyui-pvc`).
+- **Auto-unload to 0 VRAM / 0 RAM:** After `ttl: 600` seconds (10 min) of
+  inactivity — or immediately when a request hits Qwen4 — `cmdStop` scales
+  `deployment/comfyui` back to `0` and waits until the pod is completely gone
+  before returning, reclaiming 100% of VRAM and host RAM.
+- **Open browser tabs don't keep it pinned:** `comfyui_auto` automatically
+  ignores ComfyUI's persistent `/ws` WebSocket, static assets, and `/api/jobs`
+  polling. Note that watching a >10 min render over WebSocket counts as idle;
+  raise `ttl` if you run very long batches.
+- **Manual unload:** Click unload next to `comfyui_auto` in
+  `https://llama-swap.homelab.local/ui/` or call
+  `curl -sk -X POST https://llama-swap.homelab.local/api/models/unload/comfyui_auto`.
+- **Open WebUI note:** `COMFYUI_BASE_URL` in `helm/charts/open-webui/values.yaml`
+  is a PersistentConfig setting; also update **Admin Panel → Settings → Images**
+  to `http://llama-swap.ai-workloads.svc.cluster.local:8080/comfyui` on the
+  running instance. Note that Open WebUI connects to `/ws` before posting a
+  prompt, so if ComfyUI is cold (scaled to `0`), load `/comfyui/` once first.
 
 ## Coexistence with Ollama (Option D → Option C)
 

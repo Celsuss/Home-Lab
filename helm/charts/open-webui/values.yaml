@@ -52,13 +52,15 @@ env:
   # the Admin Panel toggle is what counts.
   - name: ENABLE_MEMORIES
     value: "False"
-  # --- Image Generation (ComfyUI) ---
+  # --- Image Generation (ComfyUI via llama-swap on-demand proxy) ---
+  # PersistentConfig: seeds a fresh DB; on the running install, also update
+  # Admin Panel -> Settings -> Images -> ComfyUI Base URL.
   - name: ENABLE_IMAGE_GENERATION
     value: "True"
   - name: IMAGE_GENERATION_ENGINE
     value: "comfyui"
   - name: COMFYUI_BASE_URL
-    value: "http://comfyui.ai-workloads.svc.cluster.local:8188"
+    value: "http://llama-swap.ai-workloads.svc.cluster.local:8080/comfyui"
 
 vault:
   secretPath: homelab/open-webui

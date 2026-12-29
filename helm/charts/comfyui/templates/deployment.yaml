@@ -33,7 +33,7 @@ spec:
       {{- if .Values.runtimeClassName }}
       runtimeClassName: {{ .Values.runtimeClassName }}
       {{- end }}
-      terminationGracePeriodSeconds: 60
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds | default 30 }}
       {{- if .Values.persistence.enabled }}
       # local-path PVC dirs are created root-owned; fsGroup fixes the group but
       # not the owner UID. The image validates /basedir and /comfy/mnt as "mount"

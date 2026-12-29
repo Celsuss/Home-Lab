@@ -15,9 +15,17 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: ai-workloads
+  # llama-swap scales deployment/comfyui 0 <-> 1 on demand; ignore replica
+  # drift so ArgoCD selfHeal does not scale it back down mid-session.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - RespectIgnoreDifferences=true

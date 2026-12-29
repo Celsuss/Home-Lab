@@ -410,7 +410,7 @@ config:
                   url: https://cptr.homelab.local/
                   icon: mdi:laptop
                 - title: ComfyUI
-                  url: https://comfyui.homelab.local/
+                  url: https://llama-swap.homelab.local/comfyui/
                   icon: sh:comfyui
                 - title: MCP Memory
                   url: https://memory.homelab.local/
