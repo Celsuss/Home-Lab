@@ -21,6 +21,7 @@ data:
         sendfile on;
         keepalive_timeout 65;
         client_max_body_size {{ .Values.nginx.clientMaxBodySize }};
+        map_hash_bucket_size 256;
 
         map $http_x_forwarded_proto $forwarded_proto {
             default $http_x_forwarded_proto;
