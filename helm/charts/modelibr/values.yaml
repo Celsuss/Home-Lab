@@ -139,6 +139,39 @@ vault:
   secretPath: homelab/modelibr
   secretName: modelibr-secrets
 
+# Kanidm SSO via oauth2-proxy (nginx auth_request) + Bearer token auth for
+# machine clients (reusing MCP_TOKENS secrets on /api/, /files/, /modelibr).
+auth:
+  enabled: true
+  # Off while Kanidm lives on .local (mDNS blocks off-LAN tailnet phones from
+  # reaching kanidm.homelab.local); tailnet device auth is the boundary there.
+  protectTailnet: false
+  image:
+    repository: quay.io/oauth2-proxy/oauth2-proxy
+    tag: "v7.15.4"
+    pullPolicy: IfNotPresent
+  service:
+    port: 4180
+  # Must stay under Kanidm's 15-minute access-token lifetime.
+  cookieRefresh: 5m
+  oidc:
+    issuerUrl: https://kanidm.homelab.local/oauth2/openid/modelibr
+    whitelistDomains:
+      - modelibr.homelab.local
+  vault:
+    secretPath: homelab/modelibr-auth
+    secretName: modelibr-auth-secrets
+  caBundle:
+    configMapName: homelab-ca-bundle
+    key: ca-certificates.crt
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
 nodeSelector: {}
 
 tolerations: []

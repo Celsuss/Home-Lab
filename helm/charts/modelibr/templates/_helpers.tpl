@@ -43,6 +43,13 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{/*
+Name of the oauth2-proxy deployment/service fronting Kanidm SSO.
+*/}}
+{{- define "modelibr.authFullname" -}}
+{{- printf "%s-auth" (include "modelibr.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/*
 Selector labels
 */}}
 {{- define "modelibr.selectorLabels" -}}

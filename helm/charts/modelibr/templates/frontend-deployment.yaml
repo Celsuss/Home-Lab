@@ -23,6 +23,61 @@ spec:
     spec:
       enableServiceLinks: false
       initContainers:
+        {{- if .Values.auth.enabled }}
+        # Builds /etc/nginx/auth/api-tokens.conf from MCP_TOKENS (name:scopes:secret)
+        # so machine clients (MCP agent uploads/downloads, rclone WebDAV) can authenticate
+        # with the same Bearer / X-Modelibr-Mcp-Token secret alongside Kanidm SSO.
+        - name: build-auth-map
+          image: "{{ .Values.nginx.image.repository }}:{{ .Values.nginx.image.tag }}"
+          imagePullPolicy: {{ .Values.nginx.image.pullPolicy }}
+          env:
+            - name: MCP_TOKENS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.vault.secretName }}
+                  key: MCP_TOKENS
+                  optional: true
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              out="/auth-map/api-tokens.conf"
+              {
+                printf 'map $http_authorization $auth_bearer_ok {\n'
+                printf '    default 0;\n'
+                OLDIFS="$IFS"
+                IFS=';'
+                for entry in ${MCP_TOKENS:-}; do
+                  IFS="$OLDIFS"
+                  secret="${entry#*:*:}"
+                  if [ -n "$secret" ] && [ "$secret" != "$entry" ]; then
+                    case "$secret" in
+                      *[[:space:]]*|*\"*|*\\*) continue ;;
+                    esac
+                    printf '    "Bearer %s" 1;\n' "$secret"
+                  fi
+                done
+                printf '}\n'
+                printf 'map "t:$http_x_modelibr_mcp_token" $auth_header_ok {\n'
+                printf '    default 0;\n'
+                IFS=';'
+                for entry in ${MCP_TOKENS:-}; do
+                  IFS="$OLDIFS"
+                  secret="${entry#*:*:}"
+                  if [ -n "$secret" ] && [ "$secret" != "$entry" ]; then
+                    case "$secret" in
+                      *[[:space:]]*|*\"*|*\\*) continue ;;
+                    esac
+                    printf '    "t:%s" 1;\n' "$secret"
+                  fi
+                done
+                printf '}\n'
+              } > "$out"
+          volumeMounts:
+            - name: auth-map
+              mountPath: /auth-map
+        {{- end }}
         # Upstream's published modelibr-frontend image builds the final (development)
         # stage of src/frontend/Dockerfile without the sibling asset-processor lib or
         # VITE_API_BASE_URL=/api. Copy the shared TIFF decoder from asset-processor
@@ -76,6 +131,9 @@ spec:
             - name: http
               containerPort: 80
               protocol: TCP
+            - name: http-internal
+              containerPort: 8081
+              protocol: TCP
           volumeMounts:
             - name: frontend-dist
               mountPath: /usr/share/nginx/html
@@ -84,6 +142,11 @@ spec:
               mountPath: /etc/nginx/nginx.conf
               subPath: nginx.conf
               readOnly: true
+            {{- if .Values.auth.enabled }}
+            - name: auth-map
+              mountPath: /etc/nginx/auth
+              readOnly: true
+            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz
@@ -101,6 +164,10 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:
+        {{- if .Values.auth.enabled }}
+        - name: auth-map
+          emptyDir: {}
+        {{- end }}
         - name: tiff-lib
           emptyDir: {}
         - name: frontend-dist

@@ -1,1 +1,12 @@
-{{ include "homelab-common.tailscale-ingress" (dict "Values" .Values "fullname" (include "modelibr.fullname" .) "labels" (include "modelibr.labels" . | trim) "namespace" .Values.namespace) }}
+{{/*
+Tailnet access. When auth.enabled is true and auth.protectTailnet is false,
+point at the internal listener (8081) so tailnet device auth is the boundary
+while Kanidm remains on .local (RFC 6762 mDNS prevents off-LAN phones from
+resolving kanidm.homelab.local). /mcp still enforces MCP_TOKENS in webapi.
+*/}}
+{{- $args := dict "Values" .Values "fullname" (include "modelibr.fullname" .) "labels" (include "modelibr.labels" . | trim) "namespace" .Values.namespace -}}
+{{- if and .Values.auth.enabled (not .Values.auth.protectTailnet) -}}
+{{- $_ := set $args "serviceName" (printf "%s-internal" (include "modelibr.fullname" .)) -}}
+{{- $_ := set $args "servicePort" 8081 -}}
+{{- end -}}
+{{ include "homelab-common.tailscale-ingress" $args }}

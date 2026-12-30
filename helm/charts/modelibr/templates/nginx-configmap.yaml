@@ -26,6 +26,16 @@ data:
             default $http_x_forwarded_proto;
             ""      $scheme;
         }
+        {{- if .Values.auth.enabled }}
+
+        include /etc/nginx/auth/api-tokens.conf;
+        map "$auth_bearer_ok:$auth_header_ok" $api_token_ok {
+            default 0;
+            "1:0" 1;
+            "0:1" 1;
+            "1:1" 1;
+        }
+        {{- end }}
 
         gzip on;
         gzip_vary on;
@@ -42,11 +52,58 @@ data:
             application/xml+rss
             text/javascript;
 
+        # ── External listener (port 80) ────────────────────────────────────────
+        # Fronted by Traefik (LAN). When auth.enabled is true:
+        #   - Browser UI (/) redirects unauthenticated users to Kanidm via oauth2-proxy.
+        #   - /api/, /files/, and /modelibr require either a Kanidm session cookie OR
+        #     a valid Bearer / X-Modelibr-Mcp-Token matching MCP_TOKENS (401 otherwise).
+        #   - /mcp passes directly to webapi, which enforces MCP_TOKENS and scopes itself.
         server {
             listen 80;
             server_name _;
+            {{- if .Values.auth.enabled }}
+
+            auth_request /_auth;
+
+            location = /_auth {
+                internal;
+                if ($api_token_ok = 1) {
+                    return 200;
+                }
+                proxy_pass              http://{{ include "modelibr.authFullname" . }}:{{ .Values.auth.service.port }}/oauth2/auth;
+                proxy_pass_request_body off;
+                proxy_set_header        Content-Length "";
+                proxy_set_header        X-Original-URI $request_uri;
+                proxy_set_header        X-Original-Method $request_method;
+                proxy_set_header        X-Forwarded-Proto $forwarded_proto;
+                proxy_set_header        X-Forwarded-Host $host;
+                proxy_set_header        X-Real-IP $remote_addr;
+                proxy_buffer_size       16k;
+                proxy_buffers           4 16k;
+            }
+
+            location @oauth2_signin {
+                return 302 $forwarded_proto://$host/oauth2/start?rd=$escaped_request_uri;
+            }
+
+            location ^~ /oauth2/ {
+                auth_request off;
+                proxy_pass       http://{{ include "modelibr.authFullname" . }}:{{ .Values.auth.service.port }};
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $forwarded_proto;
+                proxy_set_header X-Forwarded-Host $host;
+                proxy_set_header X-Auth-Request-Redirect $request_uri;
+                proxy_buffer_size 16k;
+                proxy_buffers     4 16k;
+            }
+            {{- end }}
 
             location = /healthz {
+                {{- if .Values.auth.enabled }}
+                auth_request off;
+                {{- end }}
                 access_log off;
                 add_header Content-Type text/plain;
                 return 200 "ok\n";
@@ -55,6 +112,11 @@ data:
             # API (strip /api prefix -> webapi, SignalR WebSocket support)
             # ^~ prevents the static-extension regex below from hijacking /api/*.png etc.
             location ^~ /api/ {
+                {{- if .Values.auth.enabled }}
+                auth_request_set $auth_cookie $upstream_http_set_cookie;
+                add_header Set-Cookie $auth_cookie always;
+                proxy_set_header Authorization "";
+                {{- end }}
                 proxy_pass http://{{ include "modelibr.fullname" . }}-webapi:8080/;
                 proxy_set_header Host $host;
                 proxy_set_header X-Real-IP $remote_addr;
@@ -71,8 +133,11 @@ data:
                 proxy_send_timeout 300s;
             }
 
-            # MCP agent server (SSE + Streamable HTTP)
+            # MCP agent server (Streamable HTTP). Modelibr enforces MCP_TOKENS directly.
             location ^~ /mcp {
+                {{- if .Values.auth.enabled }}
+                auth_request off;
+                {{- end }}
                 proxy_pass http://{{ include "modelibr.fullname" . }}-webapi:8080;
                 proxy_set_header Host $host;
                 proxy_set_header X-Real-IP $remote_addr;
@@ -91,6 +156,11 @@ data:
 
             # File media downloads
             location ^~ /files/ {
+                {{- if .Values.auth.enabled }}
+                auth_request_set $auth_cookie $upstream_http_set_cookie;
+                add_header Set-Cookie $auth_cookie always;
+                proxy_set_header Authorization "";
+                {{- end }}
                 proxy_pass http://{{ include "modelibr.fullname" . }}-webapi:8080;
                 proxy_set_header Host $host;
                 proxy_set_header X-Real-IP $remote_addr;
@@ -104,6 +174,9 @@ data:
             # WebDAV virtual asset drive (case-insensitive for Windows clients).
             # Declared before the static-extension regex so /modelibr/**/*.png stays on WebDAV.
             location ~* ^/modelibr {
+                {{- if .Values.auth.enabled }}
+                proxy_set_header Authorization "";
+                {{- end }}
                 proxy_pass http://{{ include "modelibr.fullname" . }}-webapi:8080;
                 proxy_set_header Host $host;
                 proxy_set_header X-Real-IP $remote_addr;
@@ -123,6 +196,120 @@ data:
             }
 
             # Static React SPA built in initContainer
+            location = /manifest.webmanifest {
+                {{- if .Values.auth.enabled }}
+                error_page 401 = @oauth2_signin;
+                auth_request_set $auth_cookie $upstream_http_set_cookie;
+                add_header Set-Cookie $auth_cookie always;
+                {{- end }}
+                root /usr/share/nginx/html;
+                types { } default_type application/manifest+json;
+            }
+
+            location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff2?)$ {
+                {{- if .Values.auth.enabled }}
+                error_page 401 = @oauth2_signin;
+                auth_request_set $auth_cookie $upstream_http_set_cookie;
+                add_header Set-Cookie $auth_cookie always;
+                {{- end }}
+                root /usr/share/nginx/html;
+                expires 1y;
+                add_header Cache-Control "public, immutable";
+            }
+
+            location / {
+                {{- if .Values.auth.enabled }}
+                error_page 401 = @oauth2_signin;
+                auth_request_set $auth_cookie $upstream_http_set_cookie;
+                add_header Set-Cookie $auth_cookie always;
+                {{- end }}
+                root /usr/share/nginx/html;
+                index index.html;
+                try_files $uri $uri/ /index.html;
+                add_header X-Frame-Options "SAMEORIGIN" always;
+                add_header X-Content-Type-Options "nosniff" always;
+                add_header Referrer-Policy "no-referrer-when-downgrade" always;
+            }
+        }
+
+        # ── Internal listener (port 8081) ──────────────────────────────────────
+        # Used by asset-processor for headless Chromium scene render-backs (and by
+        # the Tailscale ingress while Kanidm lives on .local and auth.protectTailnet
+        # is false). /mcp is still gated by Modelibr's MCP_TOKENS.
+        server {
+            listen 8081;
+            server_name _;
+
+            location = /healthz {
+                access_log off;
+                add_header Content-Type text/plain;
+                return 200 "ok\n";
+            }
+
+            location ^~ /api/ {
+                proxy_pass http://{{ include "modelibr.fullname" . }}-webapi:8080/;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $forwarded_proto;
+
+                proxy_http_version 1.1;
+                proxy_set_header Upgrade $http_upgrade;
+                proxy_set_header Connection "upgrade";
+
+                proxy_buffering off;
+                proxy_request_buffering off;
+                proxy_read_timeout 300s;
+                proxy_send_timeout 300s;
+            }
+
+            location ^~ /mcp {
+                proxy_pass http://{{ include "modelibr.fullname" . }}-webapi:8080;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $forwarded_proto;
+
+                proxy_http_version 1.1;
+                proxy_set_header Connection "";
+
+                proxy_buffering off;
+                proxy_cache off;
+                proxy_request_buffering off;
+                proxy_read_timeout 3600s;
+                proxy_send_timeout 3600s;
+            }
+
+            location ^~ /files/ {
+                proxy_pass http://{{ include "modelibr.fullname" . }}-webapi:8080;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $forwarded_proto;
+
+                proxy_buffering off;
+                proxy_request_buffering off;
+            }
+
+            location ~* ^/modelibr {
+                proxy_pass http://{{ include "modelibr.fullname" . }}-webapi:8080;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $forwarded_proto;
+
+                proxy_set_header Destination $http_destination;
+                proxy_pass_header Server;
+                proxy_set_header Depth $http_depth;
+                proxy_set_header Overwrite $http_overwrite;
+                proxy_set_header Translate $http_translate;
+
+                proxy_buffering off;
+                proxy_request_buffering off;
+                proxy_read_timeout 300s;
+                proxy_send_timeout 300s;
+            }
+
             location = /manifest.webmanifest {
                 root /usr/share/nginx/html;
                 types { } default_type application/manifest+json;
