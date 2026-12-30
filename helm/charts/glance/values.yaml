@@ -193,6 +193,7 @@ config:
                 - Donetick/donetick
                 - mayswind/ezbookkeeping
                 - forgejo/forgejo
+                - Papyszoo/Modelibr
                 - immich-app/immich
                 - jellyfin/jellyfin
                 - kanidm/kanidm
@@ -460,6 +461,9 @@ config:
                 - title: RomM
                   url: https://romm.homelab.local/
                   icon: sh:romm
+                - title: Modelibr
+                  url: https://modelibr.homelab.local/
+                  icon: mdi:cube-outline
                 - title: Grimoire
                   url: https://grimoire.homelab.local/
                   icon: mdi:dice-d20
