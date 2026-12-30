@@ -59,7 +59,8 @@ vault kv put secret/homelab/modelibr-auth \
 
 - **Browser UI (`/`):** Redirects to Kanidm SSO automatically; cookies refresh every 5 minutes.
 - **MCP (`/mcp`):** Send `Authorization: Bearer <secret>` (the `<secret>` portion from `MCP_TOKENS`).
-- **Agent HTTP uploads/downloads (`/api/...`, `/files/...`):** Send `Authorization: Bearer <secret>` (or `X-Modelibr-Mcp-Token: <secret>`) alongside `X-Modelibr-Upload-Ticket` on uploads. Unauthenticated requests return `401`.
+- **Agent HTTP uploads (`POST /api/models`, `/api/models/multifile`, `/api/models/zip`, `/api/{sounds,sprites,environment-maps,texture-sets}/with-file`, `/api/texture-sets/{id}/textures/with-file`):** Send the single-use `X-Modelibr-Upload-Ticket` header returned by MCP `request_upload_ticket` (no separate bearer token required; nginx forwards ticketed uploads to `webapi`, which validates and consumes the ticket).
+- **Agent HTTP downloads / API reads (`/api/...`, `/files/...`):** Send `Authorization: Bearer <secret>` (or `X-Modelibr-Mcp-Token: <secret>`). Unauthenticated requests return `401`.
 - **WebDAV (`rclone` on `/modelibr`):** Configure `rclone` with the same bearer header:
   ```bash
   rclone config create modelibr webdav \

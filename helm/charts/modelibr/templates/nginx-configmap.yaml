@@ -36,6 +36,19 @@ data:
             "0:1" 1;
             "1:1" 1;
         }
+        # Single-use MCP upload tickets (X-Modelibr-Upload-Ticket) are validated and
+        # consumed by webapi's AgentUploadTicketFilter on the 8 multipart upload routes.
+        # Restrict pass-through to exact POST upload paths and a strict single-header
+        # base64url token shape so empty/whitespace/duplicate headers or other routes
+        # cannot bypass auth_request.
+        map $http_x_modelibr_upload_ticket $upload_ticket_format_ok {
+            default 0;
+            "~^[A-Za-z0-9_-]{32,128}$" 1;
+        }
+        map "$request_method:$upload_ticket_format_ok:$request_uri" $upload_ticket_ok {
+            default 0;
+            "~^POST:1:/api/(models(/(multifile|zip))?|(sounds|sprites|environment-maps|texture-sets)/with-file|texture-sets/[0-9]{1,10}/textures/with-file)/?([?].*)?$" 1;
+        }
         {{- end }}
 
         gzip on;
@@ -57,7 +70,9 @@ data:
         # Fronted by Traefik (LAN). When auth.enabled is true:
         #   - Browser UI (/) redirects unauthenticated users to Kanidm via oauth2-proxy.
         #   - /api/, /files/, and /modelibr require either a Kanidm session cookie OR
-        #     a valid Bearer / X-Modelibr-Mcp-Token matching MCP_TOKENS (401 otherwise).
+        #     a valid Bearer / X-Modelibr-Mcp-Token matching MCP_TOKENS (401 otherwise),
+        #     except the 8 multipart POST upload endpoints which also accept a single-use
+        #     X-Modelibr-Upload-Ticket (validated and consumed by webapi).
         #   - /mcp passes directly to webapi, which enforces MCP_TOKENS and scopes itself.
         server {
             listen 80;
@@ -69,6 +84,9 @@ data:
             location = /_auth {
                 internal;
                 if ($api_token_ok = 1) {
+                    return 200;
+                }
+                if ($upload_ticket_ok = 1) {
                     return 200;
                 }
                 proxy_pass              http://{{ include "modelibr.authFullname" . }}:{{ .Values.auth.service.port }}/oauth2/auth;
