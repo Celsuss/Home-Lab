@@ -1,7 +1,7 @@
 {{/*
 Create VSO ServiceAccount + VaultAuth for namespaces that don't already have them.
-Namespaces with existing VaultAuth "default" (ai-workloads, forgejo, karakeep,
-tandoor, utils, woodpecker) are NOT listed here.
+Namespaces with existing VaultAuth "default" (ai-workloads, forgejo, games,
+karakeep, modelibr, tandoor, utils, woodpecker) are NOT listed here.
 */}}
 {{- range .Values.vsoNamespaces }}
 ---
@@ -13,6 +13,28 @@ metadata:
   labels:
     {{- include "volsync-backups.labels" $ | nindent 4 }}
     app.kubernetes.io/component: vault-auth
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: default
+  namespace: {{ . }}
+  labels:
+    {{- include "volsync-backups.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: vault-auth
+spec:
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: vso-role
+    serviceAccount: vso-service-account
+{{- end }}
+{{/*
+Create only VaultAuth "default" for namespaces where another chart already owns
+ServiceAccount "vso-service-account" (e.g. immich in media), avoiding ArgoCD
+SharedResourceWarning ownership conflicts.
+*/}}
+{{- range .Values.vsoVaultAuthOnlyNamespaces }}
 ---
 apiVersion: secrets.hashicorp.com/v1beta1
 kind: VaultAuth

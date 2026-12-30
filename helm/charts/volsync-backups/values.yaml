@@ -27,7 +27,17 @@ restic:
 # ---------------------------------------------------------------------------
 # Each entry generates: 1 ReplicationSource + 1 VaultStaticSecret + 1 K8s Secret
 # PVC names VERIFIED against live cluster on 2026-03-22
-# Schedules staggered across 00:00–06:45 to avoid I/O storms on single node
+# Schedules staggered across 00:00–08:15 to avoid I/O storms on single node
+#
+# moverSecurityContext: VolSync runs the restic mover as root with ALL
+# capabilities dropped (PRIVILEGED_MOVER=0), so it can only read files that
+# are world-readable or owned by root. Any volume whose app writes 0600/0700
+# files as its own user needs the mover to run as that user, or every run
+# exits 3 ("at least one source file could not be read"), is marked Failed and
+# retried in a loop. uids below were read from the live pods'
+# status.containerStatuses[].user on 2026-11-09 (entrypoints that drop
+# privileges - postgres, redis, mariadb - were read from the image instead).
+# No fsGroup on purpose: it would make kubelet re-own the app's volume.
 
 backups:
   # --- Tier 1: Critical (7d/4w/3m retention) ---
@@ -36,12 +46,81 @@ backups:
     pvcName: data-vault-server-0
     schedule: "0 0 * * *"
     tier: 1
+    # hashicorp/vault chart: runAsUser 100, runAsGroup 1000.
+    moverSecurityContext:
+      runAsUser: 100
+      runAsGroup: 1000
+
+  - name: home-assistant-config
+    namespace: home-assistant
+    pvcName: home-assistant-config-pvc
+    schedule: "15 0 * * *"
+    tier: 1
+
+  # Matter fabric credentials and device pairings; loss requires factory-resetting
+  # and re-pairing every Matter device.
+  - name: matter-server
+    namespace: home-assistant
+    pvcName: matter-server-pvc
+    schedule: "30 0 * * *"
+    tier: 1
+    # matterjs-server: runAsUser 1000, runAsGroup 1000.
+    moverSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+
+  # Immich PostgreSQL (photo metadata, albums, people/face tags, users).
+  # Note: Immich also writes nightly SQL dumps to hostPath /home/celsuss/Photos/backups.
+  - name: immich-postgres
+    namespace: media
+    pvcName: immich-postgres-pvc
+    schedule: "45 0 * * *"
+    tier: 1
+    # ghcr.io/immich-app/postgres:14-vectorchord*: postgres 999:999.
+    moverSecurityContext:
+      runAsUser: 999
+      runAsGroup: 999
+
+  - name: modelibr-postgres
+    namespace: modelibr
+    pvcName: modelibr-postgres-pvc
+    schedule: "0 1 * * *"
+    tier: 1
+    # postgres:16-alpine: entrypoint drops to postgres 70:70.
+    moverSecurityContext:
+      runAsUser: 70
+      runAsGroup: 70
+
+  # Modelibr thumbnails, pre-migration backups, restore staging, plus nightly pg_dump.
+  - name: modelibr-data
+    namespace: modelibr
+    pvcName: modelibr-data-pvc
+    schedule: "15 1 * * *"
+    tier: 1
+    # Shared by webapi (1654), asset-processor (997) via fsGroup 1000, plus root pg_dump.
+    moverSecurityContext:
+      runAsUser: 0
+      runAsGroup: 1000
+
+  # Authoritative 3D asset uploads.
+  - name: modelibr-uploads
+    namespace: modelibr
+    pvcName: modelibr-uploads-pvc
+    schedule: "30 1 * * *"
+    tier: 1
+    moverSecurityContext:
+      runAsUser: 0
+      runAsGroup: 1000
 
   - name: tandoor-postgres
     namespace: tandoor
     pvcName: tandoor-recipes-postgres
     schedule: "0 2 * * *"
     tier: 1
+    # postgres:16-alpine: entrypoint drops to postgres 70:70.
+    moverSecurityContext:
+      runAsUser: 70
+      runAsGroup: 70
 
   - name: tandoor-media
     namespace: tandoor
@@ -60,6 +139,10 @@ backups:
     pvcName: gitea-shared-storage
     schedule: "0 3 * * *"
     tier: 1
+    # forgejo 17.0.5-rootless: git 1000:1000.
+    moverSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
 
   # --- Tier 2: Important (5d/2w retention) ---
   - name: uptime-kuma
@@ -67,6 +150,13 @@ backups:
     pvcName: uptime-kuma
     schedule: "30 3 * * *"
     tier: 2
+    # Embedded MariaDB files (mariadb/kuma, ibdata1, etc.) are owned by node
+    # 1000:1000 and 1000:1001; top-level app files are world-readable.
+    moverSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      supplementalGroups:
+        - 1001
 
   - name: ezbookkeeping-data
     namespace: finance
@@ -145,6 +235,10 @@ backups:
     pvcName: navidrome-data-pvc
     schedule: "45 6 * * *"
     tier: 2
+    # deluan/navidrome: runAsUser 1000 (chart), group 0.
+    moverSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 0
 
   # Shared assistant memory (SQLite-vec + cached embedding model).
   - name: mcp-memory-service
@@ -171,28 +265,73 @@ backups:
     pvcName: cptr-pvc
     schedule: "30 7 * * *"
     tier: 2
+    # cptr-agents: cptr 1000:1000 (~/.claude is 0600/0700).
+    moverSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+
+  - name: music-assistant-data
+    namespace: home-assistant
+    pvcName: music-assistant-data-pvc
+    schedule: "45 7 * * *"
+    tier: 2
+
+  - name: kavita-config
+    namespace: media
+    pvcName: kavita-config-pvc
+    schedule: "0 8 * * *"
+    tier: 2
+
+  - name: grimoire-data
+    namespace: grimoire
+    pvcName: grimoire-data-pvc
+    schedule: "15 8 * * *"
+    tier: 2
+    # grimoire: runAsUser 1000, runAsGroup 1000 (secret_key is 0660).
+    moverSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
 
 # ---------------------------------------------------------------------------
 # Namespaces needing VSO resources (ServiceAccount + VaultAuth)
 # ---------------------------------------------------------------------------
 # Namespaces that already have VaultAuth "default": ai-workloads, forgejo,
-# games, karakeep, tandoor, utils, woodpecker — these are skipped.
+# games, karakeep, modelibr, tandoor, utils, woodpecker — these are skipped.
 
 vsoNamespaces:
   - vault
   - kanidm
   - monitoring
   - finance
+  - home-assistant
+  - grimoire
+
+# Namespaces where another chart already manages ServiceAccount
+# "vso-service-account" (immich in media), so volsync-backups creates only
+# VaultAuth "default" to avoid ArgoCD SharedResourceWarning conflicts.
+vsoVaultAuthOnlyNamespaces:
   - media
 
 # ---------------------------------------------------------------------------
 # PostgreSQL logical dump CronJobs (run before PVC backup for consistency)
 # ---------------------------------------------------------------------------
 databaseDumps:
+  - name: modelibr-pg-dump
+    namespace: modelibr
+    schedule: "40 23 * * *"
+    host: modelibr-db
+    port: 5432
+    database: Modelibr
+    user: modelibr
+    secretName: modelibr-secrets
+    secretKey: POSTGRES_PASSWORD
+    dumpPvc: modelibr-data-pvc
+    dumpDir: /backups
+
   - name: tandoor-pg-dump
     namespace: tandoor
     schedule: "45 23 * * *"
-    host: tandoor-recipes-postgres
+    host: tandoor-recipes-db
     port: 5432
     database: tandoor
     user: tandoor
@@ -219,10 +358,12 @@ databaseDumps:
 vaultSnapshot:
   enabled: true
   schedule: "50 23 * * *"
-  image: hashicorp/vault:1.18.0
+  image: hashicorp/vault:1.20.4
   vaultAddr: "http://vault-server.vault.svc.cluster.local:8200"
-  tokenSecretName: vault-root-token
-  tokenSecretKey: token
+  authMount: kubernetes
+  authRole: vault-snapshot
+  authAudience: vault
+  serviceAccountName: vault-raft-snapshot
   snapshotPvc: data-vault-server-0
   snapshotDir: /vault/data
   keepCount: 3

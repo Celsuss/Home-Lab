@@ -18,6 +18,10 @@ spec:
     repository: volsync-{{ .name }}-secret
     copyMethod: Direct
     cacheCapacity: 1Gi
+    {{- with .moverSecurityContext }}
+    moverSecurityContext:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
     retain:
       {{- if eq (int .tier) 1 }}
       daily: {{ $.Values.restic.tier1.retain.daily }}

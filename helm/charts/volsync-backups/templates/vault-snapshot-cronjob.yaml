@@ -1,5 +1,14 @@
 {{- if .Values.vaultSnapshot.enabled }}
 ---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.vaultSnapshot.serviceAccountName }}
+  namespace: vault
+  labels:
+    {{- include "volsync-backups.labels" . | nindent 4 }}
+    app.kubernetes.io/component: vault-snapshot
+---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -15,6 +24,7 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      activeDeadlineSeconds: 300
       backoffLimit: 2
       template:
         metadata:
@@ -22,7 +32,13 @@ spec:
             app.kubernetes.io/component: vault-snapshot
             app.kubernetes.io/name: vault-raft-snapshot
         spec:
+          serviceAccountName: {{ .Values.vaultSnapshot.serviceAccountName }}
+          automountServiceAccountToken: false
           restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            runAsGroup: 1000
           containers:
             - name: vault-snapshot
               image: {{ .Values.vaultSnapshot.image }}
@@ -39,7 +55,13 @@ spec:
                 - |
                   set -e
                   export VAULT_ADDR="{{ .Values.vaultSnapshot.vaultAddr }}"
-                  export VAULT_TOKEN="$VAULT_ROOT_TOKEN"
+
+                  JWT=$(cat /var/run/secrets/vault/token)
+                  VAULT_TOKEN=$(vault write -field=token "auth/{{ .Values.vaultSnapshot.authMount }}/login" \
+                    role="{{ .Values.vaultSnapshot.authRole }}" \
+                    jwt="$JWT")
+                  export VAULT_TOKEN
+                  trap 'vault token revoke -self >/dev/null 2>&1 || true' EXIT
 
                   SNAP_DIR="{{ .Values.vaultSnapshot.snapshotDir }}"
                   SNAP_FILE="$SNAP_DIR/raft-snapshot-$(date +%Y%m%d-%H%M%S).snap"
@@ -52,17 +74,21 @@ spec:
                   ls -t $SNAP_DIR/raft-snapshot-*.snap 2>/dev/null | tail -n +{{ add1 (int .Values.vaultSnapshot.keepCount) }} | xargs rm -f 2>/dev/null || true
                   echo "Current snapshots:"
                   ls -lh $SNAP_DIR/raft-snapshot-*.snap 2>/dev/null || echo "  (none)"
-              env:
-                - name: VAULT_ROOT_TOKEN
-                  valueFrom:
-                    secretKeyRef:
-                      name: {{ .Values.vaultSnapshot.tokenSecretName }}
-                      key: {{ .Values.vaultSnapshot.tokenSecretKey }}
               volumeMounts:
                 - name: vault-data
                   mountPath: {{ .Values.vaultSnapshot.snapshotDir }}
+                - name: vault-token
+                  mountPath: /var/run/secrets/vault
+                  readOnly: true
           volumes:
             - name: vault-data
               persistentVolumeClaim:
                 claimName: {{ .Values.vaultSnapshot.snapshotPvc }}
+            - name: vault-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: {{ .Values.vaultSnapshot.authAudience | quote }}
+                      expirationSeconds: 600
+                      path: token
 {{- end }}
