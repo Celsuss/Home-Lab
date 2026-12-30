@@ -3,12 +3,12 @@ apiVersion: v2
 name: forgejo
 description: A Helm chart to deploy Forgejo git service
 type: application
-version: 0.1.0
-appVersion: "14.0.1"
+version: 0.2.0
+appVersion: "17.0.5"
 
 dependencies:
   - name: forgejo
-    version: "16.2.1"
+    version: "17.3.5"
     repository: "oci://code.forgejo.org/forgejo-helm"
   - name: homelab-common
     version: 0.1.0

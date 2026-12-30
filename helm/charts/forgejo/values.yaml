@@ -3,6 +3,8 @@ namespace: forgejo
 
 forgejo:
   fullnameOverride: forgejo
+  image:
+    tag: "17.0.5"
   resources:
     requests:
       cpu: 100m

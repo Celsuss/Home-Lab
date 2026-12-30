@@ -1,9 +1,9 @@
 dependencies:
 - name: forgejo
   repository: oci://code.forgejo.org/forgejo-helm
-  version: 16.2.1
+  version: 17.3.5
 - name: homelab-common
   repository: file://../homelab-common
   version: 0.1.0
-digest: sha256:47a9810f5cf10d90657337d56f2f8108201ecfc3b82153e6d91ce32b85c3ee34
-generated: "2026-03-17T09:46:25.784279916+01:00"
+digest: sha256:86aa86c900a5e8475f9c2988c242b975fb3be4713ab9ea682c6386b77f44d65a
+generated: "2026-12-30T16:46:49.836397047+01:00"
