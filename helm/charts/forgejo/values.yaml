@@ -9,7 +9,7 @@ forgejo:
       memory: 128Mi
     limits:
       cpu: 500m
-      memory: 512Mi
+      memory: 1Gi
   gitea:
     admin:
       existingSecret: forgejo-admin-secret
@@ -19,6 +19,9 @@ forgejo:
       server:
         DOMAIN: forgejo.homelab.local
         ROOT_URL: https://forgejo.homelab.local
+        LFS_START_SERVER: true
+      lfs:
+        PATH: /data/lfs
       webhook:
         ALLOWED_HOST_LIST: external,loopback
   persistence:
