@@ -1,0 +1,268 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "modelibr.fullname" . }}-backend
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "modelibr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  replicas: 1
+  # RWO PVCs shared between webapi and asset-processor in a single pod.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "modelibr.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        {{- include "modelibr.labels" . | nindent 8 }}
+        app.kubernetes.io/component: backend
+    spec:
+      enableServiceLinks: false
+      # Share group 1000 across webapi (uid 1000) and asset-processor (worker)
+      # so both can read/write thumbnails and Blender runtime directories.
+      securityContext:
+        fsGroup: 1000
+      initContainers:
+        - name: init-dirs
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          securityContext:
+            runAsUser: 0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              mkdir -p /mnt/uploads \
+                /mnt/data/thumbnails \
+                /mnt/data/backups \
+                /mnt/data/restore \
+                /mnt/data/blender
+              chown 1000:1000 /mnt/uploads \
+                /mnt/data/thumbnails \
+                /mnt/data/backups \
+                /mnt/data/restore \
+                /mnt/data/blender
+              chmod 2775 /mnt/uploads \
+                /mnt/data/thumbnails \
+                /mnt/data/backups \
+                /mnt/data/restore \
+                /mnt/data/blender
+          volumeMounts:
+            - name: uploads
+              mountPath: /mnt/uploads
+            - name: data
+              mountPath: /mnt/data
+        - name: wait-for-db
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -c
+            - until pg_isready -h {{ include "modelibr.fullname" . }}-db -p 5432 -U {{ .Values.postgres.user }} -d {{ .Values.postgres.database }}; do sleep 2; done
+      containers:
+        - name: webapi
+          image: "{{ .Values.webapi.image.repository }}:{{ .Values.webapi.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.webapi.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          # Injects POSTGRES_PASSWORD, WORKER_API_KEY, and optional MCP_TOKENS from Vault.
+          envFrom:
+            - secretRef:
+                name: {{ .Values.vault.secretName }}
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: {{ .Values.webapi.environment | quote }}
+            # TLS is terminated by Traefik / Tailscale; listen on HTTP 8080 internally.
+            - name: DISABLE_HTTPS_LISTENER
+              value: "true"
+            - name: DisableHttpsRedirection
+              value: "true"
+            - name: HTTP_PORT
+              value: "8080"
+            - name: ASPNETCORE_LOGGING__LOGLEVEL__DEFAULT
+              value: Warning
+            - name: ASPNETCORE_LOGGING__LOGLEVEL__Microsoft
+              value: Warning
+            - name: UPLOAD_STORAGE_PATH
+              value: /var/lib/modelibr/uploads
+            - name: BACKUP_STORAGE_PATH
+              value: /var/lib/modelibr/backups
+            - name: RESTORE_STORAGE_PATH
+              value: /var/lib/modelibr/restore
+            - name: THUMBNAIL_STORAGE_PATH
+              value: /var/lib/modelibr/thumbnails
+            - name: BLENDER_INSTALL_PATH
+              value: /var/lib/modelibr/blender
+            - name: POSTGRES_HOST
+              value: {{ include "modelibr.fullname" . }}-db
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_DB
+              value: {{ .Values.postgres.database | quote }}
+            - name: POSTGRES_USER
+              value: {{ .Values.postgres.user | quote }}
+            # Declared explicitly before ConnectionStrings__Default so K8s expands $(POSTGRES_PASSWORD).
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.vault.secretName }}
+                  key: POSTGRES_PASSWORD
+            - name: ConnectionStrings__Default
+              value: "Host={{ include "modelibr.fullname" . }}-db;Port=5432;Database={{ .Values.postgres.database }};Username={{ .Values.postgres.user }};Password=$(POSTGRES_PASSWORD);"
+            - name: MODELIBR_SKIP_PREMIGRATION_BACKUP
+              value: {{ .Values.webapi.skipPremigrationBackup | quote }}
+            - name: MODELIBR_PREMIGRATION_BACKUP_RETENTION
+              value: {{ .Values.webapi.premigrationBackupRetention | quote }}
+            - name: MCP_ENABLED
+              value: {{ .Values.webapi.mcp.enabled | quote }}
+            - name: MCP_WRITE_ENABLED
+              value: {{ .Values.webapi.mcp.writeEnabled | quote }}
+            - name: MCP_DESTRUCTIVE_ENABLED
+              value: {{ .Values.webapi.mcp.destructiveEnabled | quote }}
+            {{- if .Values.webapi.storeUrl }}
+            - name: STORE_URL
+              value: {{ .Values.webapi.storeUrl | quote }}
+            {{- end }}
+            {{- range $name, $value := .Values.webapi.extraEnv }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          volumeMounts:
+            - name: uploads
+              mountPath: /var/lib/modelibr/uploads
+            - name: data
+              mountPath: /var/lib/modelibr/thumbnails
+              subPath: thumbnails
+            - name: data
+              mountPath: /var/lib/modelibr/backups
+              subPath: backups
+            - name: data
+              mountPath: /var/lib/modelibr/restore
+              subPath: restore
+            - name: data
+              mountPath: /var/lib/modelibr/blender
+              subPath: blender
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          {{- with .Values.webapi.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        - name: asset-processor
+          image: "{{ .Values.assetProcessor.image.repository }}:{{ .Values.assetProcessor.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.assetProcessor.image.pullPolicy }}
+          ports:
+            - name: worker
+              containerPort: 3001
+              protocol: TCP
+          env:
+            - name: WORKER_ID
+              value: {{ .Values.assetProcessor.workerId | quote }}
+            - name: WORKER_PORT
+              value: "3001"
+            - name: API_BASE_URL
+              value: "http://127.0.0.1:8080"
+            - name: FRONTEND_URL
+              value: "http://{{ include "modelibr.fullname" . }}:{{ .Values.service.port }}"
+            - name: WORKER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.vault.secretName }}
+                  key: WORKER_API_KEY
+            - name: MAX_CONCURRENT_JOBS
+              value: {{ .Values.assetProcessor.maxConcurrentJobs | quote }}
+            - name: EXTRACTION_CONCURRENCY
+              value: {{ .Values.assetProcessor.extractionConcurrency | quote }}
+            - name: EXTRACTION_BATCH_SIZE
+              value: {{ .Values.assetProcessor.extractionBatchSize | quote }}
+            - name: RENDER_WIDTH
+              value: {{ .Values.assetProcessor.renderWidth | quote }}
+            - name: RENDER_HEIGHT
+              value: {{ .Values.assetProcessor.renderHeight | quote }}
+            - name: RENDER_FORMAT
+              value: {{ .Values.assetProcessor.renderFormat | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.assetProcessor.logLevel | quote }}
+            - name: THUMBNAIL_STORAGE_PATH
+              value: /var/lib/modelibr/thumbnails
+            {{- range $name, $value := .Values.assetProcessor.extraEnv }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/modelibr/thumbnails
+              subPath: thumbnails
+            - name: data
+              mountPath: /var/lib/modelibr/blender
+              subPath: blender
+            - name: dshm
+              mountPath: /dev/shm
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: worker
+            periodSeconds: 30
+            timeoutSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: worker
+            periodSeconds: 10
+            timeoutSeconds: 5
+          startupProbe:
+            httpGet:
+              path: /health
+              port: worker
+            periodSeconds: 5
+            failureThreshold: 24
+          {{- with .Values.assetProcessor.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: {{ include "modelibr.fullname" . }}-uploads-pvc
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "modelibr.fullname" . }}-data-pvc
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.assetProcessor.shmSizeLimit }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

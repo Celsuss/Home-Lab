@@ -1,0 +1,146 @@
+namespace: modelibr
+
+webapi:
+  image:
+    repository: ghcr.io/papyszoo/modelibr-webapi
+    tag: "0.6.3"
+    pullPolicy: IfNotPresent
+  environment: Production
+  # Disable pre-migration backup only in throwaway environments.
+  skipPremigrationBackup: false
+  premigrationBackupRetention: 3
+  # Companion Asset Store URL read server-side by MCP store tools.
+  # Leave empty to keep Modelibr completely offline/local-only.
+  storeUrl: ""
+  mcp:
+    # Serves the MCP SSE endpoint at /mcp.
+    enabled: true
+    # Opt-in write tools (import, tag, categorize, pack, bind). Audited and idempotent.
+    writeEnabled: true
+    # Opt-in destructive tools (recycle/delete). Keep false unless explicitly needed.
+    destructiveEnabled: false
+  extraEnv: {}
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+assetProcessor:
+  image:
+    repository: ghcr.io/papyszoo/modelibr-asset-processor
+    tag: "0.6.3"
+    pullPolicy: IfNotPresent
+  workerId: worker-1
+  maxConcurrentJobs: 2
+  extractionConcurrency: 2
+  extractionBatchSize: 20
+  renderWidth: 256
+  renderHeight: 256
+  renderFormat: png
+  logLevel: info
+  # Headless Chromium needs more than the default 64Mi /dev/shm.
+  shmSizeLimit: 512Mi
+  extraEnv: {}
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+
+frontend:
+  image:
+    repository: ghcr.io/papyszoo/modelibr-frontend
+    tag: "0.6.3"
+    pullPolicy: IfNotPresent
+  # Companion Asset Store URL for the browser UI (empty disables store UI).
+  storeUrl: ""
+  buildResources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+
+nginx:
+  image:
+    repository: nginx
+    tag: "1.27-alpine"
+    pullPolicy: IfNotPresent
+  clientMaxBodySize: 1024M
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+postgres:
+  image:
+    repository: postgres
+    tag: "16-alpine"
+    pullPolicy: IfNotPresent
+  database: Modelibr
+  user: modelibr
+  persistence:
+    storageClassName: local-path
+    storage: 5Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  livenessProbe:
+    exec:
+      command: ["pg_isready", "-U", "modelibr", "-d", "Modelibr"]
+    initialDelaySeconds: 30
+    periodSeconds: 30
+  readinessProbe:
+    exec:
+      command: ["pg_isready", "-U", "modelibr", "-d", "Modelibr"]
+    initialDelaySeconds: 5
+    periodSeconds: 10
+
+persistence:
+  storageClassName: local-path
+  # Authoritative game asset blobs (/var/lib/modelibr/uploads).
+  # local-path does not enforce quota strictly, but size it for expected growth.
+  uploads: 50Gi
+  # Generated thumbnails, pre-migration backups, restore staging, and Blender runtime.
+  data: 10Gi
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    cert-manager.io/cluster-issuer: homelab-ca
+  host: modelibr.homelab.local
+  tls:
+    - secretName: modelibr-tls
+      hosts:
+        - modelibr.homelab.local
+
+tailscale:
+  enabled: true
+
+vault:
+  secretPath: homelab/modelibr
+  secretName: modelibr-secrets
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

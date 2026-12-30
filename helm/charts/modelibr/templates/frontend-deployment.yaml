@@ -1,0 +1,120 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "modelibr.fullname" . }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "modelibr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "modelibr.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: frontend
+  template:
+    metadata:
+      annotations:
+        checksum/nginx-config: {{ include (print $.Template.BasePath "/nginx-configmap.yaml") . | sha256sum }}
+      labels:
+        {{- include "modelibr.labels" . | nindent 8 }}
+        app.kubernetes.io/component: frontend
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        # Upstream's published modelibr-frontend image builds the final (development)
+        # stage of src/frontend/Dockerfile without the sibling asset-processor lib or
+        # VITE_API_BASE_URL=/api. Copy the shared TIFF decoder from asset-processor
+        # and run `npm run build` once at startup so nginx serves a static prod bundle.
+        - name: copy-tiff-lib
+          image: "{{ .Values.assetProcessor.image.repository }}:{{ .Values.assetProcessor.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.assetProcessor.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -c
+            - cp -r /app/lib/. /asset-processor-lib/
+          volumeMounts:
+            - name: tiff-lib
+              mountPath: /asset-processor-lib
+        - name: build-frontend
+          image: "{{ .Values.frontend.image.repository }}:{{ .Values.frontend.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+          env:
+            - name: VITE_API_BASE_URL
+              value: "/api"
+            - name: VITE_STORE_URL
+              value: {{ .Values.frontend.storeUrl | quote }}
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              if [ -d /usr/share/nginx/html ] && [ -f /usr/share/nginx/html/index.html ]; then
+                cp -r /usr/share/nginx/html/. /out/
+              else
+                npm run build
+                cp -r /app/dist/. /out/
+              fi
+          volumeMounts:
+            - name: tiff-lib
+              mountPath: /asset-processor/lib
+              readOnly: true
+            - name: frontend-dist
+              mountPath: /out
+          {{- with .Values.frontend.buildResources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      containers:
+        - name: nginx
+          image: "{{ .Values.nginx.image.repository }}:{{ .Values.nginx.image.tag }}"
+          imagePullPolicy: {{ .Values.nginx.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          volumeMounts:
+            - name: frontend-dist
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+            - name: nginx-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          {{- with .Values.nginx.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: tiff-lib
+          emptyDir: {}
+        - name: frontend-dist
+          emptyDir: {}
+        - name: nginx-config
+          configMap:
+            name: {{ include "modelibr.fullname" . }}-nginx-config
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
