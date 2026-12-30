@@ -84,7 +84,7 @@ data:
             }
 
             location @oauth2_signin {
-                return 302 $forwarded_proto://$host/oauth2/start?rd=$escaped_request_uri;
+                return 302 $forwarded_proto://$host/oauth2/start?rd=$request_uri;
             }
 
             location ^~ /oauth2/ {
