@@ -49,7 +49,7 @@ unprivileged user, so it takes a real `securityContext`. `readOnlyRootFilesystem
 ### NetworkPolicy
 
 Ingress on 8000 from exactly three places: the tailscale proxy pods, Traefik, and
-`open-webui`. Egress: cluster DNS, `ollama:11434`, `forgejo` (3000/22), and the public
+`open-webui`. Egress: cluster DNS, `llama-swap:8080`, `forgejo` (3000/22), and the public
 internet with **all** of RFC1918 carved out — so the LAN, the router, Vault and every other
 service are unreachable.
 
@@ -332,7 +332,7 @@ REJECT from a DROP:
 python3 - <<'EOF'
 import socket, time
 T = [("github.com", 443, "public internet", "OPEN"),
-     ("ollama.ai-workloads.svc.cluster.local", 11434, "ollama (carve-out)", "OPEN"),
+     ("llama-swap.ai-workloads.svc.cluster.local", 8080, "llama-swap (carve-out)", "OPEN"),
      ("forgejo-http.forgejo.svc.cluster.local", 3000, "forgejo (carve-out)", "OPEN"),
      ("192.168.0.1", 80, "the LAN / router", "BLOCKED"),
      ("vault-server.vault.svc.cluster.local", 8200, "other namespace", "BLOCKED"),

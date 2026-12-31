@@ -83,11 +83,14 @@ networkPolicy:
     # Named carve-outs back into the cluster. Everything not listed here is
     # unreachable, because blockedCIDRs below removes all of RFC1918.
     allowed:
-      - name: ollama
+      # Local LLMs (Qwen4 etc.): OpenAI API at
+      # http://llama-swap.ai-workloads.svc.cluster.local:8080/v1. 8080 is the
+      # container port; the policy matches pod ports after Service DNAT.
+      - name: llama-swap
         podLabels:
-          app.kubernetes.io/name: ollama
+          app.kubernetes.io/name: llama-swap
         ports:
-          - 11434
+          - 8080
       - name: forgejo
         namespaceLabels:
           kubernetes.io/metadata.name: forgejo
