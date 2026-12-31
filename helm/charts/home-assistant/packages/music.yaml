@@ -3,7 +3,7 @@
 # Prerequisites: the music-assistant chart, its Subsonic provider pointed at
 # Navidrome, and the Music Assistant integration in HA (steps in
 # helm/charts/music-assistant/README.md). The script must be exposed to Assist
-# (Settings → Voice assistants → Expose) for the Ollama agent to call it.
+# (Settings → Voice assistants → Expose) for the assistant to call it.
 #
 # Pause/resume/next/volume need nothing here — HA's built-in media intents
 # handle them on the exposed Music Assistant player.

@@ -1,7 +1,7 @@
 # Calendar and chores automations — docs/plans/2026-10-12-proton-calendar.md,
 # Phase 2, and docs/plans/2026-10-12-mcp-improvements.md, Phases 1b and 1c.
 #
-# Morning briefing: the Ollama agent reads today's calendar (homelab-mcp
+# Morning briefing: the llama-swap agent (llama.cpp integration) reads today's calendar (homelab-mcp
 # calendar_agenda), chores (list_chores) and lab status (lab_status, Uptime
 # Kuma) and the answer goes to Telegram, and to the den speaker when
 # input_boolean.morning_briefing_speak is on.
@@ -29,12 +29,8 @@ input_boolean:
 automation:
   - id: morning_briefing
     alias: "Morning briefing: calendar, chores and lab status"
-    # Disabled while testing llama-swap alongside Ollama (Option D) so daily
-    # scheduled Ollama calls don't collide with llama-swap on the shared GPU.
-    # Remove this line once HA moves onto llama-swap (Option C).
-    initial_state: false
     description: >
-      At 07:00, ask the Ollama agent for today's calendar, due chores and
+      At 07:00, ask the assistant for today's calendar, due chores and
       anything down in the lab, and send the answer to Telegram (and speak it
       if the toggle is on).
     mode: single
@@ -44,7 +40,7 @@ automation:
     actions:
       - action: conversation.process
         data:
-          agent_id: conversation.ollama_conversation   # same agent as telegram.yaml
+          agent_id: conversation.qwen4_35b_a3b   # same agent as telegram.yaml
           text: >-
             Morning briefing. Call calendar_agenda for today, list_chores and
             lab_status, then tell me in at most four short sentences what is
@@ -76,12 +72,8 @@ automation:
 
   - id: evening_chore_nudge
     alias: "Evening chore nudge"
-    # Disabled while testing llama-swap alongside Ollama (Option D) so daily
-    # scheduled Ollama calls don't collide with llama-swap on the shared GPU.
-    # Remove this line once HA moves onto llama-swap (Option C).
-    initial_state: false
     description: >
-      At 19:00, ask the Ollama agent whether any chore is due today or
+      At 19:00, ask the assistant whether any chore is due today or
       overdue. Telegram only (no speaker in the evening), and nothing is sent
       when the agent answers NONE.
     mode: single
@@ -91,7 +83,7 @@ automation:
     actions:
       - action: conversation.process
         data:
-          agent_id: conversation.ollama_conversation
+          agent_id: conversation.qwen4_35b_a3b
           # list_chores also returns future chores: the model filters by date.
           # Keep in sync with the case in docker/homelab-mcp/eval/cases.yaml.
           text: >-

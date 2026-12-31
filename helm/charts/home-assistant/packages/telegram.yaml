@@ -1,6 +1,6 @@
 # Telegram ↔ Assist bridge — HOME-ASSISTANT-AI-PLAN.md, Phase 4.
 #
-# Any text message the bot receives is handed to the Ollama conversation agent
+# Any text message the bot receives is handed to the llama-swap conversation agent
 # (the same one that answers voice/Assist) and the answer is sent back to the
 # chat it came from. Which chats may talk to the bot is enforced by the Telegram
 # bot integration itself ("Add allowed chat ID" subentry in the HA UI), so this
@@ -8,13 +8,13 @@
 #
 # Manual prerequisites (HA UI, see helm/charts/home-assistant/README.md):
 #   - Telegram bot integration (Polling) with your chat id allow-listed
-#   - Ollama integration; agent entity id below must match
-#     (Settings → Devices & services → Ollama → the conversation entity)
+#   - llama.cpp integration pointed at llama-swap; agent entity id below must match
+#     (Settings → Entities → the llama.cpp conversation entity)
 automation:
   - id: telegram_assist_chat
     alias: "Telegram: chat with the assistant"
     description: >
-      Forward every Telegram text message to the Ollama conversation agent and
+      Forward every Telegram text message to the llama-swap conversation agent and
       reply with its answer. conversation_id is derived from the chat id so the
       agent keeps context for a chat (HA expires idle conversations after 5 min).
     mode: queued                       # one chat = one ordered thread; don't run replies in parallel
@@ -30,7 +30,7 @@ automation:
           chat_action: typing
       - action: conversation.process
         data:
-          agent_id: conversation.ollama_conversation   # Ollama agent from Phase 1
+          agent_id: conversation.qwen4_35b_a3b   # llama.cpp agent → llama-swap qwen4-35b-a3b
           text: "{{ trigger.event.data.text }}"
           conversation_id: "telegram-{{ trigger.event.data.chat_id }}"
         response_variable: reply
