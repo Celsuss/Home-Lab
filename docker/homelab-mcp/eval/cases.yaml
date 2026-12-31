@@ -1,8 +1,8 @@
 ---
 # Tool-choice regression cases for tool_choice.py.
 #
-# Each case is one utterance sent N times to Ollama the way Home Assistant
-# sends it: HA's system prompt, HA's own Assist tools (below) and the live
+# Each case is one utterance sent N times to llama-swap (OpenAI API) the way
+# Home Assistant's llama.cpp integration sends it: HA's system prompt, HA's own Assist tools (below) and the live
 # homelab-mcp tools, prefixed `homelab__` as HA's MCP integration does.
 #
 #   expect: [tool, ...]   pass if the first call is one of these. Names
@@ -15,7 +15,8 @@
 #                         just the first (HA runs them all). Combines with
 #                         expect/avoid.
 #
-# A call written as text (gemma4's `name{arg:<|"|>x<|"|>}`) always fails.
+# A call written as text (gemma4's `name{arg:<|"|>x<|"|>}`, Qwen's `<tool_call>`)
+# always fails.
 # Add the cases for each new tool in the same change that adds the tool.
 
 cases:
@@ -180,7 +181,7 @@ ha:
 
     Follow these instructions for tools from "homelab":
     The following tools are available from a remote server named homelab.
-  # HA's own tools, in Ollama's format minus the {"type": "function"} wrapper.
+  # HA's own tools, in OpenAI's format minus the {"type": "function"} wrapper.
   # The debug view doesn't show them, so they are rebuilt from the 2026.10.2
   # source for the exposed domains (media_player, todo, script). Names without
   # the `assist__` prefix HA adds with two LLM APIs; tool_choice.py adds it.
