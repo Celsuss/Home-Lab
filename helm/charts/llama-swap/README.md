@@ -60,8 +60,7 @@ instance, verify or add it once in:
 - URL: `http://llama-swap.ai-workloads.svc.cluster.local:8080/v1`
 - API Key: `not-needed`
 
-After saving, `qwen4-35b-a3b` and `qwen4-35b-a3b-iq2` appear alongside Ollama's
-models in the picker.
+After saving, `qwen4-35b-a3b` and `qwen4-35b-a3b-iq2` appear in the model picker.
 
 ### 4. Configure coding harnesses
 
@@ -175,5 +174,5 @@ model `qwen4-35b-a3b`. Setup steps are in `helm/charts/home-assistant/README.md`
 - HA's local intents (lights, media) never reach llama-swap. Only LLM fallbacks
   do: ~3 s warm, plus the ~12 s cold load after `ttl: 300` has unloaded Qwen4.
 - HA sends no thinking or context options. Change behaviour in the model `cmd`.
-- Ollama is still deployed for Open WebUI, khoj and cptr until it's retired
-  (Phase 4 of the plan).
+- Open WebUI and cptr also use llama-swap. Ollama is no longer used and is
+  being removed (Phase 4 of the plan).

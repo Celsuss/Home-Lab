@@ -20,8 +20,11 @@ securityContext: {}
   # runAsUser: 1000
 
 env:
-  - name: OLLAMA_BASE_URL
-    value: "http://ollama.ai-workloads.svc.cluster.local:11434"
+  # Ollama is retired (2026-12-31); models come from llama-swap below.
+  # PersistentConfig: on the running install, also switch off
+  # Admin Panel -> Settings -> Connections -> Ollama API.
+  - name: ENABLE_OLLAMA_API
+    value: "False"
   # --- OpenAI-compatible backend (llama-swap) ---
   # PersistentConfig: seeds a fresh DB; on the running install, also add/verify
   # this connection in Admin Panel -> Settings -> Connections -> OpenAI API.

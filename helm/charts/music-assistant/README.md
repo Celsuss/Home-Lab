@@ -3,12 +3,12 @@
 [Music Assistant](https://www.music-assistant.io/) server (`ghcr.io/music-assistant/server`).
 It is the bridge between **Navidrome** (the music library) and **Home Assistant**
 (the voice agent): MA reads Navidrome over the Subsonic API and streams to the
-Google Home over Cast; HA's Music Assistant integration gives the Ollama agent
+Google Home over Cast; HA's Music Assistant integration gives the assistant
 a `music_assistant.play_media` action, wrapped in the `script.play_music` tool
 (`helm/charts/home-assistant/packages/music.yaml`).
 
 ```
-Assist / Telegram ─▶ Ollama ─▶ script.play_music ─▶ music_assistant.play_media
+Assist / Telegram ─▶ LLM    ─▶ script.play_music ─▶ music_assistant.play_media
                                                         │
              Music Assistant (hostNetwork, 192.168.0.142:8095 / :8097)
                  │ Subsonic API                    │ Cast + HTTP audio stream

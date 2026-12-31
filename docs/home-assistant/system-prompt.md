@@ -1,7 +1,9 @@
-# Home Assistant — Ollama conversation agent system prompt
+# Home Assistant — conversation agent system prompt
 
 Source of record for the prompt pasted into **Settings → Devices & services →
-Ollama → Configure → Instructions**. HA stores it in `.storage`, not in a file
+llama.cpp → the conversation agent → ⚙ → Instructions** (the agent runs on
+llama-swap's `qwen4-35b-a3b`; it was Ollama/gemma4 until 2026-12-31, which is
+what the older changelog rows below were tuned against). HA stores it in `.storage`, not in a file
 we can seed, so edit here first and then paste. Keep it short: every token in
 the prompt is re-sent on every request and slows the voice path.
 

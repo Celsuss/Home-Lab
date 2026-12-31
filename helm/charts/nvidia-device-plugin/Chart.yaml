@@ -3,7 +3,7 @@ name: nvidia-device-plugin
 description: >-
   Wrapper chart for the NVIDIA Kubernetes device plugin. Brings the
   (previously hand-applied) device plugin under GitOps management and enables
-  GPU time-slicing so multiple pods (e.g. ollama + comfyui) can share the
+  GPU time-slicing so multiple pods (e.g. llama-swap + comfyui) can share the
   single physical GPU.
 
 type: application

@@ -30,20 +30,21 @@ variable "monitored_services" {
     interval = optional(number, 60)
   }))
   default = {
-    argocd          = { url = "https://argocd.homelab.local" }
-    audiobookshelf  = { url = "https://audiobookshelf.homelab.local" }
-    beszel          = { url = "https://beszel.homelab.local" }
-    donetick        = { url = "https://donetick.homelab.local" }
-    ezbookkeeping   = { url = "https://ezbookkeeping.homelab.local" }
-    forgejo         = { url = "https://forgejo.homelab.local" }
-    glance          = { url = "https://glance.homelab.local" }
+    argocd         = { url = "https://argocd.homelab.local" }
+    audiobookshelf = { url = "https://audiobookshelf.homelab.local" }
+    beszel         = { url = "https://beszel.homelab.local" }
+    donetick       = { url = "https://donetick.homelab.local" }
+    ezbookkeeping  = { url = "https://ezbookkeeping.homelab.local" }
+    forgejo        = { url = "https://forgejo.homelab.local" }
+    glance         = { url = "https://glance.homelab.local" }
     # Cluster-internal only (no ingress); its NetworkPolicy admits the Kuma pod.
-    homelab-mcp     = { url = "http://homelab-mcp.ai-workloads.svc.cluster.local:8000/healthz" }
-    jellyfin        = { url = "https://jellyfin.homelab.local" }
-    kanidm          = { url = "https://kanidm.homelab.local" }
-    karakeep        = { url = "https://karakeep.homelab.local" }
-    # No Traefik ingress (Tailscale only), so probe the Service directly.
-    ollama          = { url = "http://ollama.ai-workloads.svc.cluster.local:11434", interval = 120 }
+    homelab-mcp = { url = "http://homelab-mcp.ai-workloads.svc.cluster.local:8000/healthz" }
+    jellyfin    = { url = "https://jellyfin.homelab.local" }
+    kanidm      = { url = "https://kanidm.homelab.local" }
+    karakeep    = { url = "https://karakeep.homelab.local" }
+    # Probe llama-swap's own /health on the Service: it answers without loading
+    # a model, so the check never wakes the GPU.
+    llama-swap      = { url = "http://llama-swap.ai-workloads.svc.cluster.local:8080/health", interval = 120 }
     open-webui      = { url = "https://open-webui.homelab.local" }
     tandoor-recipes = { url = "https://tandoor.homelab.local" }
     uptime-kuma     = { url = "https://uptime-kuma.homelab.local" }

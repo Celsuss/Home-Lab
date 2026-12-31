@@ -5,7 +5,7 @@ code-execution sandbox exposed over a REST/WebSocket API. Open WebUI proxies it 
 tools to run commands, read and write files, preview ports and produce artifacts — which is what
 turns the chat UI into an agent harness rather than a question-answering box.
 
-Deployed into `ai-workloads` beside `open-webui` and `ollama`. **ClusterIP only, no Ingress:** the
+Deployed into `ai-workloads` beside `open-webui` and `llama-swap`. **ClusterIP only, no Ingress:** the
 connection is configured at the admin level, so every request is proxied by the Open WebUI backend
 and nothing else ever needs to reach port 8000.
 
@@ -72,7 +72,7 @@ will make a working policy look broken.
 
 ```bash
 curl -m 3 https://example.com                # allowed  -> HTML
-curl -m 3 http://10.43.203.193:11434/        # blocked  -> curl: (7) after 0 ms  (ollama ClusterIP)
+curl -m 3 http://10.43.125.249:8080/health   # blocked  -> curl: (7) after 0 ms  (llama-swap ClusterIP)
 curl -m 3 http://192.168.0.1                 # blocked  -> curl: (7) after 0 ms  (the LAN)
 ```
 
@@ -106,6 +106,6 @@ volsync — it is agent scratch space. If real work starts living there, add a t
   put there is re-downloaded on every restart. Prefer letting the agent install into the workspace.
 - Context pressure: Open Terminal injects its tool schemas plus the workspace `AGENTS.md` into every
   turn on top of Open WebUI's built-in tool preamble. That is the mechanism behind the one-character
-  replies documented in `helm/charts/ollama/values.yaml`. If replies degrade, check
-  `usage.prompt_eval_count`, then raise `OLLAMA_CONTEXT_LENGTH` above 16384 or drive the terminal
-  with `qwen2.5-coder:14b` instead of `gemma4:e4b-it-q8_0`.
+  replies seen when Ollama's context was too small (2026-09). If replies degrade, check
+  `usage.prompt_eval_count` against the model's context (`--ctx-size` in
+  `helm/charts/llama-swap/values.yaml`; Qwen4 runs with 64k).

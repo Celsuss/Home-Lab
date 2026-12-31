@@ -30,7 +30,7 @@ nvidia-device-plugin:
       effect: NoSchedule
 
   # GPU time-slicing: advertise the single physical GPU as 4 schedulable
-  # "nvidia.com/gpu" units so ollama + comfyui (and headroom) can co-schedule.
+  # "nvidia.com/gpu" units so llama-swap + comfyui (and headroom) can co-schedule.
   # NOTE: time-slicing shares COMPUTE, not VRAM — concurrent large models can OOM.
   config:
     map:

@@ -186,7 +186,6 @@ config:
                 - k3s-io/k3s
                 - argoproj/argo-cd
                 - traefik/traefik
-                - ollama/ollama
                 - mostlygeek/llama-swap
                 - advplyr/audiobookshelf
                 - henrygd/beszel
