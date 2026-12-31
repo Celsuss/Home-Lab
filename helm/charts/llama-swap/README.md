@@ -163,15 +163,17 @@ ComfyUI is part of the exclusive `gpu` group via `llama-swap`'s reserved
   running instance. Note that Open WebUI connects to `/ws` before posting a
   prompt, so if ComfyUI is cold (scaled to `0`), load `/comfyui/` once first.
 
-## Coexistence with Ollama (Option D → Option C)
+## Home Assistant
 
-- While testing alongside Ollama, daily HA automations that call Ollama
-  (`morning_briefing` and `evening_chore_nudge`) are disabled via
-  `initial_state: false` in `helm/charts/home-assistant/packages/calendar.yaml`.
-  Avoid triggering HA voice while a `llama-swap` model is loaded in VRAM.
-- To migrate fully to Option C later: uncomment `gemma4-12b` in `values.yaml`
-  (adding it to the `gpu` exclusive group), switch Home Assistant to an
-  OpenAI-compatible / `llama.cpp` conversation agent pointed at
-  `http://llama-swap.ai-workloads.svc.cluster.local:8080/v1`, re-run the
-  `homelab-mcp` tool-choice eval, re-enable the HA calendar automations, and
-  scale down or remove Ollama.
+Since 2026-12-31 Home Assistant's conversation agent (voice, Telegram and the
+morning/evening calendar automations) is HA's core **llama.cpp** integration
+pointed at `http://llama-swap.ai-workloads.svc.cluster.local:8080/v1` with
+model `qwen4-35b-a3b`. Setup steps are in `helm/charts/home-assistant/README.md`
+("Assist: local LLM via llama-swap"); plan and history in
+`docs/plans/2026-12-31-ha-llama-swap.md`.
+
+- HA's local intents (lights, media) never reach llama-swap. Only LLM fallbacks
+  do: ~3 s warm, plus the ~12 s cold load after `ttl: 300` has unloaded Qwen4.
+- HA sends no thinking or context options. Change behaviour in the model `cmd`.
+- Ollama is still deployed for Open WebUI, khoj and cptr until it's retired
+  (Phase 4 of the plan).

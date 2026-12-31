@@ -148,7 +148,8 @@ config: |
   # Single exclusive GPU group: only one model can occupy VRAM at a time.
   # ComfyUI joins this group so starting a coding prompt evicts ComfyUI (and
   # vice versa) before loading weights onto the shared RTX 4070 Ti SUPER.
-  # Future Home Assistant models (Option C) will also join this group.
+  # Home Assistant uses qwen4-35b-a3b too; a dedicated HA model would also
+  # have to join this group.
   groups:
     gpu:
       swap: true
@@ -159,7 +160,7 @@ config: |
         - "comfyui_auto"
 
   models:
-    # Primary coding + Open WebUI model (~18.5 GB trunk + ~11.5 GB lazy Engram).
+    # Primary coding + Open WebUI + Home Assistant (llama.cpp integration) model (~18.5 GB trunk + ~11.5 GB lazy Engram).
     # Pre-download once before first chat/coding request (see README.md).
     "qwen4-35b-a3b":
       name: "Qwen4 35B-A3B (UD-Q3_K_XL)"
@@ -209,7 +210,9 @@ config: |
       unloadTimeout: 60
       unlisted: true
 
-    # Option C placeholder (keep commented until HA moves off Ollama):
+    # Optional dedicated HA voice model, only if Qwen4 ever proves too slow or
+    # unreliable for Assist (HA moved to qwen4-35b-a3b on 2026-12-31). Point the
+    # HA llama.cpp agent at it and add it to groups.gpu.members:
     # "gemma4-12b":
     #   cmd: >-
     #     ${llama-base}

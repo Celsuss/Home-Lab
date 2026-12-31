@@ -137,27 +137,44 @@ record so they can be re-entered after a `/config` rebuild:
 vault kv get secret/homelab/home-assistant
 ```
 
-## Assist: local LLM via Ollama
+## Assist: local LLM via llama-swap
 
-The conversation agent is the in-cluster Ollama (`helm/charts/ollama`,
-namespace `ai-workloads`). The model is pinned declaratively in
-`ollama/values.yaml` under `models.list`; the system prompt is versioned in
-`docs/home-assistant/system-prompt.md`. Roadmap: `HOME-ASSISTANT-AI-PLAN.md`.
+The conversation agent is HA's core **llama.cpp** integration (HA ≥ 2026.8)
+pointed at the in-cluster llama-swap (`helm/charts/llama-swap`, namespace
+`ai-workloads`), which serves `qwen4-35b-a3b`, the same model Open WebUI and the
+coding harnesses use. The system prompt is versioned in
+`docs/home-assistant/system-prompt.md`. Migration plan and history:
+`docs/plans/2026-12-31-ha-llama-swap.md`. Roadmap: `HOME-ASSISTANT-AI-PLAN.md`.
 
 The integration itself is a config flow that writes to HA's `.storage`, so it
 is set up once in the UI (repeat after a rebuild of the `/config` PVC):
 
-1. **Settings → Devices & services → Add integration → Ollama**
-   - URL: `http://ollama.ai-workloads.svc.cluster.local:11434`
-     (resolves because the pod runs with `dnsPolicy: ClusterFirstWithHostNet`)
-   - Model: the assistant model from `ollama/values.yaml` (`gemma4:e4b-it-q8_0`)
-2. **Configure** the integration:
+1. **Load the model first.** llama-swap unloads Qwen4 after 5 min idle, and a
+   cold load takes ~12 s. The integration's setup check can time out on a cold
+   model, so send one message to `qwen4-35b-a3b` in Open WebUI just before.
+2. **Settings → Devices & services → Add integration → llama.cpp**
+   - URL: `http://llama-swap.ai-workloads.svc.cluster.local:8080/v1`
+     (resolves because the pod runs with `dnsPolicy: ClusterFirstWithHostNet`).
+     Not `https://llama-swap.homelab.local`: HA doesn't trust `homelab-ca`.
+   - API key: leave empty
+   - Model: `qwen4-35b-a3b`
+3. **Configure the agent** (the model's conversation entry under the
+   integration → ⚙):
    - Instructions: paste the prompt from `docs/home-assistant/system-prompt.md`
-   - Control Home Assistant: **Assist** (lets the LLM call services)
-   - **Prefer handling commands locally**: on — built-in intents answer
-     instantly, the LLM is only the fallback
-3. **Settings → Voice assistants → Home Assistant** (the default assistant) →
-   Conversation agent: **Ollama**.
+   - AI tools: **Assist** and **homelab** (see "Homelab tools (MCP)" below)
+4. **Settings → Voice assistants** → open the preferred assistant →
+   Conversation agent: the llama.cpp agent (entity
+   `conversation.qwen4_35b_a3b`, used by `packages/telegram.yaml` and
+   `packages/calendar.yaml`).
+   - **Prefer handling commands locally**: on. Built-in intents ("turn off the
+     den TV") answer instantly without the LLM, which is only the fallback.
+
+Latency (measured 2026-12-31): a request that reaches the LLM takes ~3 s warm
+(~6.6k prompt tokens in 2.6 s, then ~94 tok/s). The first LLM request after
+5 min idle adds the ~12 s model load. `ttl: 300` is kept deliberately, because
+a loaded Qwen4 holds ~10 GiB VRAM that the desktop shares. The integration
+can't send thinking or context-size options, so set those in the llama-swap
+`cmd` if they're ever needed. Qwen4 currently answers without thinking.
 
 ### Assist conventions (do this for every new device)
 
@@ -201,7 +218,7 @@ side, again a UI config flow (repeat after a `/config` rebuild):
    Whisper and the chosen voice to Piper, so one deployment of each serves
    both):
    - Language: Swedish (or English)
-   - Conversation agent: **Ollama** (Phase 1)
+   - Conversation agent: the llama.cpp agent (see "Assist" above)
    - Speech-to-text: **faster-whisper**
    - Text-to-speech: **piper**, voice `sv_SE-nst-medium` (`en_US-lessac-medium`
      for English)
@@ -219,7 +236,7 @@ side, again a UI config flow (repeat after a `/config` rebuild):
 
 ## Telegram: chat with the assistant
 
-Phase 4 of the plan. Messages to a Telegram bot go to the same Ollama
+Phase 4 of the plan. Messages to a Telegram bot go to the same llama-swap
 conversation agent as Assist, and the answer is sent back — including device
 commands. HA's built-in **Telegram bot** integration does the transport; the
 glue is `packages/telegram.yaml` (automation `telegram_assist_chat`). No extra
@@ -243,10 +260,10 @@ One-time setup:
      control (plan 5.4: one chat id, no groups).
    - Cogwheel → Options → Parse mode `plain_text` (the package sets it per
      message anyway).
-4. **Check the agent entity id** in `packages/telegram.yaml`
-   (`agent_id: conversation.ollama_conversation`): Settings → Devices &
-   services → Ollama → the conversation entity. If yours differs, change the
-   package and push.
+4. **Check the agent entity id** in `packages/telegram.yaml` and
+   `packages/calendar.yaml` (`agent_id: conversation.qwen4_35b_a3b`):
+   Settings → Entities → search "conversation" → the llama.cpp entity. If
+   yours differs (it's named after the model), change both packages and push.
 5. Send the bot a message. Reply should come from GLaDOS. Traces:
    Settings → Automations → "Telegram: chat with the assistant" → Traces.
 
@@ -263,7 +280,7 @@ notes.
 
 ## Homelab tools (MCP)
 
-Phase 5.1 of the plan. The `homelab-mcp` chart gives the Ollama agent tools
+Phase 5.1 of the plan. The `homelab-mcp` chart gives the assistant tools
 outside the home: `web_search`, `fetch_page`, `add_chore`, `list_chores`,
 `search_recipes`, `get_recipe` and `calendar_agenda`. Tool details and access control are in
 `helm/charts/homelab-mcp/README.md`.
@@ -281,15 +298,15 @@ One-time setup:
    Protocol.** URL:
    `http://homelab-mcp.ai-workloads.svc.cluster.local:8000/mcp`. HA runs with
    `ClusterFirstWithHostNet`, so cluster DNS resolves.
-3. **Settings → Devices & services → Ollama → the model's conversation-agent
+3. **Settings → Devices & services → llama.cpp → the model's conversation-agent
    entry → ⚙ (Configure).** The setting is on that per-model entry, not on the
-   integration's own Configure. Under *Control Home Assistant*, tick
-   **homelab** (the MCP server's name) **as well as** "Assist". With only one
-   ticked, the agent loses either the home or the tools.
+   integration's own Configure. Under *AI tools*, tick **homelab** (the MCP
+   server's name) **as well as** "Assist". With only one ticked, the agent
+   loses either the home or the tools.
 4. **System prompt.** Paste the updated prompt from
    `docs/home-assistant/system-prompt.md`. It tells the model which requests
    go to which tool.
-5. **Check in Settings → Voice assistants → Ollama → ⋮ → Debug.** Ask "search
+5. **Check in Settings → Voice assistants → (your assistant) → ⋮ → Debug.** Ask "search
    the web for …" and the trace should show a `web_search` call.
 
 Every tool schema is sent to the model on every request, so keep the server
