@@ -6,7 +6,11 @@ image:
   # Docker Hub, built by the upstream project. The non-slim image; -slim
   # variants exist too.
   repository: docker.io/doobidoo/mcp-memory-service
-  tag: "12.4.0"
+  # Upstream prunes old tags (12.x gone by 2026-12-31), so a node image GC
+  # turns a stale pin into ImagePullBackOff. homelab-mcp uses only the REST API
+  # (/api/memories, /api/search), so the 13.0 MCP tool renames and 14.0
+  # tool-profile change don't affect it; storage migrations run on start.
+  tag: "14.2.0"
   pullPolicy: IfNotPresent
 
 service:
