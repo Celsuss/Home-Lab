@@ -1,5 +1,7 @@
 ---
 k8s-gateway:
+  image:
+    registry: codefloe.com
   domain: homelab.local
   watchedResources:
     - Ingress

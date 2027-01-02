@@ -1,6 +1,6 @@
 dependencies:
 - name: k8s-gateway
-  repository: oci://codeberg.org/k8s-gateway/charts
+  repository: oci://codefloe.com/k8s-gateway/charts
   version: 3.7.4
-digest: sha256:23d4eb268cd2727bfea93d2ae5fef1973f90fe1da3d2558a40e25cb7ddc332f3
+digest: sha256:5c352f288d21867f2a6f4a5b03922c044aae7800dfe3cb1f568b8f3efeb8aabd
 generated: "2026-11-04T13:19:11.765263358+01:00"
